@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schankwurf</title>
+<style>
+:root{--s:clamp(44px,11vw,68px);--ink:#f0e4c8;--brass:#d0a657}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;color:var(--ink);font:17px/1.45 "Palatino Linotype",Palatino,Georgia,serif;
+background:radial-gradient(circle at 50% 35%,#0000,#000b),repeating-linear-gradient(91deg,#4b2f1c 0 3px,#533521 3px 9px,#472b19 9px 14px),#4b2f1c}
+main{max-width:900px;margin:auto;padding:16px}
+h1{text-align:center;margin:.2em;font-weight:400;letter-spacing:.08em;color:var(--brass)}
+button,select,input{font:inherit;color:var(--ink);background:#2a1a10;border:1px solid #8a6a38;border-radius:5px;padding:8px 12px}
+button{cursor:pointer}button:hover:enabled{background:#4a2f1a}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:12px 0}
+.row>fieldset{flex:1 1 300px}
+fieldset{border:1px solid #8a6a38;border-radius:8px;background:#1b110bcc;min-width:0}
+fieldset label{display:block;margin:8px 0}fieldset :is(input,select){width:100%}
+.dsel{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pl{flex:1 1 240px;background:#1b110bcc;border:2px solid #0000;border-radius:8px;padding:8px 14px}
+.pl.on{border-color:var(--brass)}.pl b{float:right;font-size:1.5em;color:var(--brass)}.pl small{display:block;opacity:.85}
+#table{position:relative;height:calc(var(--s)*5.4);border-radius:14px;border:10px solid #2c1a0e;overflow:hidden;
+background:radial-gradient(circle,#2e5a57,#173431);box-shadow:inset 0 0 40px #000a}
+#table:after{content:"Beiseitegelegt";position:absolute;inset:auto 0 0;height:calc(var(--s)*1.45);background:#0004;border-top:1px dashed #d0a65788;font-size:12px;padding:2px 8px;pointer-events:none}
+.die{position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s)/-2);padding:0;border:0;background:none!important;perspective:600px;transition:left .5s,top .5s,transform .5s;z-index:1;opacity:1!important}
+.die[aria-pressed=true]{filter:drop-shadow(0 0 4px #ffd36b) drop-shadow(0 0 9px #ffd36b)}
+.cube{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.2,.7,.3,1)}
+.f{position:absolute;inset:0;border-radius:14%;background:var(--c);box-shadow:inset 0 0 9px #0007;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%}
+.f i{border-radius:50%;margin:12%;background:var(--pip)}
+#msg{text-align:center;min-height:3em;margin:10px 0;font-size:1.15em}
+table{border-collapse:collapse;width:100%}td,th{padding:3px 8px;text-align:left;border-bottom:1px solid #8a6a3855}
+details{background:#1b110bcc;border-radius:8px;padding:8px 14px;margin:12px 0;overflow-x:auto}
+@media(prefers-reduced-motion:reduce){.die,.cube{transition:none}}
+</style></head><body><main>
+<h1>Schankwurf</h1>
+<section id="setup">
+ <div class="row"><button id="mLocal">Am selben Gerät</button><button id="mOnline">Online gegen Freund</button></div>
+ <div class="row" id="panels"></div>
+ <div class="row"><label>Ziel <select id="target"><option>2000<option selected>4000<option>8000</select></label>
+ <button id="start">Spiel starten</button></div>
+ <div class="row" id="online" hidden><button id="host">Raum eröffnen</button>
+ <input id="code" aria-label="Raumcode" placeholder="Raumcode" size="10" maxlength="6"><button id="join">Beitreten</button></div>
+</section>
+<section id="game" hidden>
+ <div class="row" id="players"></div><div id="table"></div>
+ <div id="msg" role="status" aria-live="polite"></div>
+ <div class="row"><button id="bRoll"></button><button id="bBank">Punkte sichern</button><button id="bBadge">Brosche einsetzen</button><button id="bNext">Weiter</button><button id="bAgain">Revanche</button></div>
+</section>
+<p id="net" role="status" style="text-align:center"></p>
+<div class="row"><button id="copy" hidden>Einladungslink kopieren</button></div>
+<details><summary>Regeln und Punkte</summary>
+<p>Wirf sechs Würfel und lege mindestens einen wertenden beiseite. Danach sicherst du die Punkte oder wirfst mit dem Rest weiter. Wertet ein Wurf gar nicht, ist der Zug verloren. Sind alle sechs beiseitegelegt, wirfst du wieder mit allen.</p>
+<table><tr><td>Einzelne 1 / 5<td>100 / 50<tr><td>Drei Einsen<td>1000<tr><td>Drei Gleiche<td>Augenzahl × 100<tr><td>Jeder weitere Gleiche<td>verdoppelt<tr><td>1–5 / 2–6 / 1–6<td>500 / 750 / 1500</table></details>
+<details><summary>Würfel und Broschen</summary><table id="odds"></table><table id="bad"></table></details>
+</main><script>
+const $=id=>document.getElementById(id), el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+// [Name, Gewichte für 1..6, Farbe, Augenfarbe]
+const DICE=[["Knochenwürfel",[1,1,1,1,1,1],"#e6d9b8","#30231a"],["Einäugige",[6,2,2,2,2,2],"#c98f86","#2b0f0c"],
+["Fünferfuchs",[2,2,2,2,6,2],"#d58a43","#2b1606"],["Bleifuss",[1,1,1,1,1,4],"#8d949b","#16191c"],
+["Zwillingsnarr",[1,5,5,1,1,1],"#7fa36b","#14210d"],["Treppenbauer",[2,3,3,3,3,1],"#a98bc0","#1f1029"],
+["Randgänger",[4,1,1,1,4,1],"#5f93b5","#0b1c28"],["Moorgerade",[1,4,1,4,1,4],"#5c4a3a","#f0e4c8"]];
+const BADGES=[["Keine Brosche",""],["Müllerrad","Einmal pro Spiel: die liegenden Würfel neu werfen, auch nach einem Fehlwurf."],
+["Zwillingsmond","Einmal pro Spiel: Die Punkte dieses Zuges zählen beim Sichern doppelt."],
+["Schmiedehammer","Einmal pro Spiel: einen ausgewählten Würfel auf die 1 drehen."],
+["Rabenfeder","Einmal pro Spiel, automatisch: Ein Fehlwurf sichert die Zugpunkte, statt sie zu verlieren."],
+["Reisesack","Du startest mit 300 Punkten."],["Eisenriegel","Die Brosche des Gegners wirkt nicht."]];
+const LOCK=6;
+
+function score(f){ // Punkte, wenn JEDER Würfel wertet, sonst 0
+  const n=[0,0,0,0,0,0,0]; f.forEach(x=>n[x]++);
+  let best=0;
+  for(const [a,b,p] of [[1,6,1500],[1,5,500],[2,6,750]]){
+    const r=[...f]; let ok=true;
+    for(let v=a;v<=b;v++){const i=r.indexOf(v); if(i<0){ok=false;break} r.splice(i,1)}
+    if(ok&&(!r.length||score(r))) best=Math.max(best,p+score(r));
+  }
+  let s=0;
+  for(let v=1;v<=6;v++){ if(!n[v])continue;
+    if(n[v]>2) s+=(v==1?1000:v*100)*2**(n[v]-3);
+    else if(v==1||v==5) s+=n[v]*(v==1?100:50);
+    else return best }
+  return Math.max(best,s);
+}
+const canScore=f=>f.some(v=>v==1||v==5||f.filter(x=>x==v).length>2);
+for(const [f,p] of [[[1],100],[[5,5],100],[[2,2],0],[[1,1,1],1000],[[4,4,4,4],800],[[1,2,3,4,5],500],[[1,2,3,4,5,5],550],[[2,3,4,5,6],750],[[1,2,3,4,5,6],1500],[[3,3,3,2],0],[[],0]])
+  if(score(f)!==p) throw Error("Wertung falsch: "+f);
+
+let S=null,me=null,conn=null,peer=null,mode="local"; // me: 0/1 online, null = beide am selben Gerät
+const works=(s,p)=>s.p[1-p].badge!=LOCK;
+function rollDie(d){const w=DICE[d][1];let r=Math.random()*w.reduce((a,b)=>a+b);return w.findIndex(x=>(r-=x)<0)+1}
+const clean=l=>({name:String(l?.name||"Gast").slice(0,20),dice:Array.from({length:6},(_,i)=>DICE[l?.dice?.[i]]?+l.dice[i]:0),badge:BADGES[l?.badge]?+l.badge:0});
+function newGame(ls,target){
+  S={p:ls.map(l=>({...clean(l),score:0,used:false})),target,turn:Math.random()<.5?0:1,rolls:0};
+  S.p.forEach((p,i)=>{if(p.badge==5&&works(S,i))p.score=300});
+  newTurn(S.p[S.turn].name+" beginnt.");
+}
+function newTurn(msg){Object.assign(S,{phase:"start",acc:0,dbl:false,faces:[1,2,3,4,5,6],kept:Array(6).fill(false),sel:Array(6).fill(false),msg})}
+const picked=()=>score(S.faces.filter((_,i)=>S.sel[i]));
+function throwDice(){
+  const p=S.p[S.turn]; S.sel.fill(false); S.rolls++;
+  S.faces=S.faces.map((f,i)=>S.kept[i]?f:rollDie(p.dice[i]));
+  if(canScore(S.faces.filter((_,i)=>!S.kept[i]))){S.phase="pick";S.msg="Wähle wertende Würfel.";return}
+  S.phase="bust"; S.msg="Fehlwurf! "+S.acc+" Zugpunkte verloren.";
+  if(p.badge==4&&!p.used&&S.acc&&works(S,S.turn)){p.used=true;p.score+=S.acc;S.msg="Fehlwurf, aber die Rabenfeder rettet "+S.acc+" Punkte.";win()}
+}
+function win(){const p=S.p[S.turn];if(p.score<S.target)return false;S.phase="over";S.msg=p.name+" gewinnt mit "+p.score+" Punkten!";return true}
+function act(who,a,i){ // einzige Stelle, die Regeln durchsetzt; online läuft sie nur beim Gastgeber
+  if(!S)return;
+  if(a=="again"){if(S.phase=="over")newGame(S.p,S.target);return}
+  if(who!=S.turn||S.phase=="over")return;
+  const p=S.p[who],pts=S.phase=="pick"?picked():0;
+  if(a=="sel"&&S.phase=="pick"&&S.kept[i]===false)S.sel[i]=!S.sel[i];
+  if(a=="roll"){
+    if(S.phase=="pick"){if(!pts)return;S.acc+=pts;S.kept=S.kept.map((k,j)=>k||S.sel[j]);if(S.kept.every(Boolean))S.kept.fill(false)}
+    else if(S.phase!="start")return;
+    throwDice();
+  }
+  if(a=="bank"&&pts){const t=(S.acc+pts)*(S.dbl?2:1);p.score+=t;if(!win()){S.turn=1-who;newTurn(p.name+" sichert "+t+" Punkte.")}}
+  if(a=="next"&&S.phase=="bust"){S.turn=1-who;newTurn(S.p[S.turn].name+" ist am Zug.")}
+  if(a=="badge"&&canBadge()){p.used=true;
+    if(p.badge==1)throwDice();
+    if(p.badge==2){S.dbl=true;S.msg="Zwillingsmond: Dieser Zug zählt doppelt."}
+    if(p.badge==3){S.faces[S.sel.indexOf(true)]=1;S.msg="Der Schmiedehammer schlägt eine 1."}}
+}
+function canBadge(){const p=S.p[S.turn];if(p.used||!works(S,S.turn))return false;
+  return p.badge==1?S.phase=="pick"||S.phase=="bust":S.phase=="pick"&&(p.badge==2||p.badge==3&&S.sel.filter(Boolean).length==1)}
+function send(a,i){
+  if(me===1){if(conn?.open)conn.send({a,i});return}
+  act(me??(S.turn),a,i); sync();
+}
+function sync(){if(me===0&&conn?.open)conn.send({S});draw()}
+
+// --- Darstellung ---
+const PIPS=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+const FACE=["","","rotateY(90deg)","rotateX(90deg)","rotateX(-90deg)","rotateY(-90deg)","rotateY(180deg)"];
+const SHOW=[[],[0,0],[0,-90],[-90,0],[90,0],[0,90],[0,180]];
+const dieEls=[0,1,2,3,4,5].map(i=>{
+  const cube=el("span",{className:"cube"});
+  for(let v=1;v<=6;v++){const f=el("span",{className:"f"});f.style.transform=FACE[v]+" translateZ(calc(var(--s)/2))";
+    for(let c=0;c<9;c++){const d=el("i");if(!PIPS[v].includes(c))d.style.visibility="hidden";f.append(d)}cube.append(f)}
+  const b=el("button",{className:"die",onclick:()=>send("sel",i)},cube);$("table").append(b);return b});
+function draw(){
+  $("setup").hidden=true;$("game").hidden=false;
+  const mine=me===null||me===S.turn,pick=S.phase=="pick",pts=pick?picked():0;
+  $("players").replaceChildren(...S.p.map((p,i)=>el("div",{className:"pl"+(i==S.turn?" on":"")},el("b",{textContent:p.score}),p.name+(me===i?" (du)":""),
+    el("small",{textContent:"Ziel "+S.target+" · "+BADGES[p.badge][0]+(p.used?" (verbraucht)":p.badge&&!works(S,i)?" (gesperrt)":"")}))));
+  dieEls.forEach((b,i)=>{
+    const v=S.faces[i],d=DICE[S.p[S.turn].dice[i]],k=S.kept[i],r=n=>Math.sin(S.rolls*7.3+i*n)*.5;
+    b.style.setProperty("--c",d[2]);b.style.setProperty("--pip",d[3]);
+    b.style.left=k?10+i*16+"%":20+i%3*30+r(3.1)*12+"%";
+    b.style.top=k?"87%":(i<3?18:49)+r(5.7)*8+"%";
+    b.style.transform=`rotate(${k?0:r(9.1)*60}deg) scale(${k?.72:.9})`;
+    const spin=k?+b.dataset.n||0:S.rolls;b.dataset.n=spin;
+    b.firstChild.style.transform=`rotateX(${SHOW[v][0]+360*spin}deg) rotateY(${SHOW[v][1]+360*spin}deg)`;
+    b.setAttribute("aria-pressed",S.sel[i]);b.setAttribute("aria-label",`${d[0]}: ${v}${k?", beiseitegelegt":""}`);b.title=d[0];
+    b.disabled=!mine||!pick||k;
+  });
+  $("msg").textContent=S.msg+(pick?` Zug: ${S.acc}${S.sel.some(Boolean)?pts?" + "+pts:" (Auswahl wertet nicht vollständig)":""}${S.dbl?" (×2)":""}`:"");
+  $("bRoll").textContent=pick?"Beiseitelegen und weiterwürfeln":"Würfeln";
+  $("bRoll").hidden=!(pick||S.phase=="start");$("bRoll").disabled=!mine||pick&&!pts;
+  $("bBank").hidden=!pick;$("bBank").disabled=!mine||!pts;
+  $("bBadge").hidden=![1,2,3].includes(S.p[S.turn].badge)||S.phase=="over";$("bBadge").disabled=!mine||!canBadge();
+  $("bNext").hidden=S.phase!="bust";$("bNext").disabled=!mine;$("bAgain").hidden=S.phase!="over";
+}
+for(const [id,a] of [["bRoll","roll"],["bBank","bank"],["bBadge","badge"],["bNext","next"],["bAgain","again"]])$(id).onclick=()=>send(a);
+
+// --- Vorbereitung ---
+const opts=l=>l.map((x,i)=>el("option",{value:i,textContent:x[0]}));
+const panels=[0,1].map(i=>{
+  const name=el("input",{value:"Spieler "+(i+1),maxLength:20}),dice=[0,1,2,3,4,5].map(j=>{const s=el("select",{},...opts(DICE));s.setAttribute("aria-label","Würfel "+(j+1));return s}),
+    badge=el("select",{},...opts(BADGES)),hint=el("small");badge.onchange=()=>hint.textContent=BADGES[badge.value][1];
+  const root=el("fieldset",{},el("label",{},"Name",name),"Würfel",el("div",{className:"dsel"},...dice),el("label",{},"Brosche",badge),hint);
+  $("panels").append(root);return{root,get:()=>({name:name.value.trim()||"Spieler "+(i+1),dice:dice.map(d=>+d.value),badge:+badge.value})}});
+$("odds").append(el("tr",{},...["Würfel",1,2,3,4,5,6].map(t=>el("th",{textContent:t}))),...DICE.map(([n,w])=>{const t=w.reduce((a,b)=>a+b);return el("tr",{},el("td",{textContent:n}),...w.map(x=>el("td",{textContent:Math.round(x/t*100)+" %"})))}));
+$("bad").append(...BADGES.slice(1).map(b=>el("tr",{},...b.map(t=>el("td",{textContent:t})))));
+function setMode(m){mode=m;const on=m=="online";panels[1].root.hidden=on;$("start").hidden=on;$("online").hidden=!on;
+  $("mLocal").setAttribute("aria-pressed",!on);$("mOnline").setAttribute("aria-pressed",on)}
+$("mLocal").onclick=()=>setMode("local");$("mOnline").onclick=()=>setMode("online");
+$("start").onclick=()=>{me=null;newGame(panels.map(p=>p.get()),+$("target").value);draw()};
+
+// --- Online ---
+const net=t=>$("net").textContent=t, PRE="schankwurf-";
+const lock=b=>["host","join","mLocal","mOnline"].forEach(i=>$(i).disabled=b);
+function fail(t){net(t);lock(false)}
+function lib(){return window.Peer?Promise.resolve():new Promise((ok,no)=>document.head.append(el("script",{src:"https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",integrity:"sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR",crossOrigin:"anonymous",onload:ok,onerror:no})))}
+async function open(id,ready){
+  lock(true);net("Verbinde …");peer?.destroy();
+  try{await lib()}catch{return fail("Online-Modul nicht erreichbar. Prüfe die Internetverbindung.")}
+  peer=id?new Peer(id):new Peer();peer.on("open",ready);
+  peer.on("error",e=>{if(!conn?.open)fail(e.type=="peer-unavailable"?"Raum nicht gefunden.":"Verbindungsfehler: "+e.type)});
+}
+$("host").onclick=()=>{
+  const code=Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x%32]).join("");
+  const mineL=panels[0].get();me=0;
+  open(PRE+code,()=>{net("Raumcode: "+code+". Warte auf deinen Freund …");
+    const link=location.href.split("#")[0]+"#"+code;$("copy").hidden=location.protocol=="file:";
+    $("copy").onclick=()=>navigator.clipboard.writeText(link).then(()=>$("copy").textContent="Link kopiert",()=>prompt("Einladungslink:",link))}).then(()=>peer?.on("connection",c=>{
+    if(conn?.open)return c.close();
+    conn=c;
+    c.on("data",d=>{if(c!==conn)return;
+      if(d?.join){if(!S)newGame([mineL,d.join],+$("target").value);net("Verbunden. Raumcode: "+code)}
+      else act(1,d?.a,d?.i);
+      if(S)sync()});
+    c.on("close",()=>net("Dein Freund ist getrennt. Er kann mit "+code+" wieder beitreten."));
+  }));
+};
+$("join").onclick=()=>{
+  const code=$("code").value.trim().toUpperCase();if(!code)return net("Bitte Raumcode eingeben.");me=1;
+  open(null,()=>{conn=peer.connect(PRE+code,{reliable:true});
+    conn.on("open",()=>{net("Verbunden.");conn.send({join:panels[0].get()})});
+    conn.on("data",d=>{if(d?.S){S=d.S;draw()}});
+    conn.on("close",()=>{$("setup").hidden=false;fail("Verbindung getrennt. Mit demselben Raumcode kannst du wieder beitreten.")})});
+};
+setMode("local");
+const invite=()=>{const c=location.hash.slice(1);if(!/^[A-Z2-9]{6}$/.test(c)||S||peer)return;setMode("online");$("code").value=c;$("host").hidden=true;
+  net("Du bist eingeladen: Wähle Name, Würfel und Brosche, dann «Beitreten».")};
+invite();onhashchange=invite;
+</script></body></html>
