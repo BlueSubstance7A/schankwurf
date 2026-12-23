@@ -24,7 +24,7 @@ button[aria-pressed=true]{border-color:var(--brass);box-shadow:inset 0 0 0 1px v
 .odds span{flex:1;text-align:center;font-size:11px;line-height:1.1}.odds span:before{content:"";display:block;height:var(--h);background:var(--brass);border-radius:2px 2px 0 0;opacity:.8}
 .pl{flex:1 1 150px;max-width:330px;background:var(--panel);border:2px solid #0000;border-radius:10px;padding:7px 12px}
 .pl.on{border-color:var(--brass);box-shadow:0 0 16px #d9ac5c55}.pl b{float:right;font-size:1.5em;line-height:1.1;color:var(--brass)}.pl small{display:block;opacity:.85}
-.mini{display:flex;gap:4px;margin-top:5px}.mini img{width:22px}.bar{height:4px;background:#0008;border-radius:2px;margin-top:6px}.bar i{display:block;height:100%;background:var(--brass);border-radius:2px;transition:width .6s}
+.mini{clear:left;display:flex;gap:4px;margin-top:5px}.mini img{width:22px}.bar{height:4px;background:#0008;border-radius:2px;margin-top:6px}.bar i{display:block;height:100%;background:var(--brass);border-radius:2px;transition:width .6s}
 #table{position:relative;height:clamp(300px,56vh,620px);border-radius:12px;border:3px solid #1a0f08;overflow:hidden;background:#3a2416;box-shadow:0 10px 30px #000b}
 #table canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 .die{position:absolute;padding:0;border:0;border-radius:18%;background:none!important;box-shadow:none!important;translate:-50% -50%;font-size:0}
@@ -32,7 +32,7 @@ button[aria-pressed=true]{border-color:var(--brass);box-shadow:inset 0 0 0 1px v
 .flat .die{position:static;translate:none;font-size:64px;line-height:1.1;padding:4px 10px}.flat .die[aria-pressed=true]{outline:3px solid var(--brass)}.flat .die.kept{opacity:.45}
 #msg{text-align:center;min-height:1.6em;margin:12px 0;font-size:1.25em}
 #info{max-width:560px;margin:12px auto;min-height:140px}#info .card{font-size:16px}
-#badgeHint{display:block;margin-top:6px}
+#badgeHint{margin:6px 0}.b{display:block;width:100%}.pl .b{float:left;width:46px;margin-right:9px}.pl .b.out{filter:grayscale(1);opacity:.45}
 table{border-collapse:collapse;width:100%}td{padding:3px 8px;border-bottom:1px solid #8a6a3855}
 details{margin:12px 0}
 @media(max-width:600px){#table{height:82vw}main{padding:8px}.pl{padding:5px 8px}}
@@ -46,8 +46,8 @@ details{margin:12px 0}
  <div class="row"><button id="mLocal">Am selben Gerät</button><button id="mOnline">Online mit Freunden</button></div>
  <div class="row" id="tabs"></div>
  <div class="panel">
-  <div class="row" style="justify-content:flex-start"><label>Name <input id="name" maxlength="20"></label><label id="badgeBox">Brosche <select id="badge"></select></label></div>
-  <small id="badgeHint"></small>
+  <div class="row" style="justify-content:flex-start"><label>Name <input id="name" maxlength="20"></label></div>
+  <div id="badgeBox"><p id="badgeHint"></p><div class="shelf" id="badges"></div></div>
   <p style="margin:14px 0 0">Deine sechs Würfel: Platz antippen, dann unten einen Würfel wählen.</p>
   <div class="slots" id="slots"></div><div class="shelf" id="shelf"></div>
  </div>
@@ -151,6 +151,7 @@ function canBadge(){const p=S.p[S.turn];if(p.used||!works(S,S.turn))return false
 // --- Würfelbilder, für Menü und 3D ---
 const face=(t,v)=>`dice/${DICE[t].k}_${v}.webp`;
 const img=t=>el("img",{className:"d",src:face(t,1),alt:DICE[t].n});
+const badgeImg=b=>el("img",{className:"b",src:`broschen/${["","muellerrad","zwillingsmond","schmiedehammer","rabenfeder","reisesack","eisenriegel"][b]}.webp`,alt:""});
 function card(t,tag="div"){const d=DICE[t],sum=d.w.reduce((a,b)=>a+b);
   return el(tag,{className:"card"+(tag=="div"?" panel":"")},img(t),el("b",{textContent:d.n}),el("small",{textContent:d.t}),
     el("span",{className:"odds"},...d.w.map((x,i)=>{const e=el("span",{textContent:`${i+1}: ${Math.round(x/sum*100)}%`});e.style.setProperty("--h",x/sum*52+"px");return e})))}
@@ -182,7 +183,7 @@ function draw(){
   for(const b of $("game").querySelectorAll(".row button"))b.disabled=true;
   if(busy){$("msg").textContent="Die Würfel rollen …";return}
   $("players").replaceChildren(...S.p.map((q,i)=>{const bar=el("i");bar.style.width=Math.min(100,q.score/S.target*100)+"%";
-    return el("div",{className:"pl"+(i==S.turn?" on":"")},el("b",{textContent:q.score}),q.name+(me===i?" (du)":"")+(q.off?" (getrennt)":""),
+    return el("div",{className:"pl"+(i==S.turn?" on":"")},el("b",{textContent:q.score}),...(q.badge?[Object.assign(badgeImg(q.badge),{className:"b"+(q.used||!works(S,i)?" out":"")})]:[]),q.name+(me===i?" (du)":"")+(q.off?" (getrennt)":""),
     el("small",{title:BADGES[q.badge][1],textContent:BADGES[q.badge][0]+(q.used?" (verbraucht)":q.badge&&!works(S,i)?" (gesperrt)":"")}),
     el("div",{className:"mini"},...q.dice.map(img)),el("div",{className:"bar"},bar))}));
   $("msg").textContent=S.msg+(pick?` Zug: ${S.acc}${S.sel.some(Boolean)?pts?" + "+pts:" (Auswahl wertet nicht vollständig)":""}${S.dbl?" (×2)":""}`:"");
@@ -200,7 +201,7 @@ $("bSkip").onclick=()=>{if(S.p[S.turn].off){pass(S.p[S.turn].name+" wird übersp
 // --- Vorbereitung ---
 let mode="local",cur=0,slot=0;
 const fresh=i=>({name:"Spieler "+(i+1),dice:Array(6).fill(0),badge:0}),team=[fresh(0),fresh(1)];
-$("badge").append(...BADGES.map((b,i)=>el("option",{value:i,textContent:i?b[0]:"– bitte wählen –"})));
+$("badges").append(...BADGES.slice(1).map(([n,t],i)=>el("button",{className:"card",onclick:()=>{team[cur].badge=i+1;changed()}},badgeImg(i+1),el("b",{textContent:n}),el("small",{textContent:t}))));
 const players=()=>me===0?seats.map(s=>clean(s.l)):team;
 const missing=()=>$("rule").value?players().filter(l=>!l.badge).map(l=>l.name||"Spieler"):[];
 function drawSetup(){
@@ -211,7 +212,8 @@ function drawSetup(){
     el("button",{textContent:"+ Spieler",disabled:team.length>=MAX,onclick:()=>{cur=team.push(fresh(team.length))-1;slot=0;drawSetup()}}),
     el("button",{textContent:"Spieler entfernen",disabled:team.length<3,onclick:()=>{team.splice(cur,1);cur=Math.min(cur,team.length-1);drawSetup()}}));
   if($("name").value!=p.name)$("name").value=p.name;
-  $("badgeBox").hidden=$("badgeHint").hidden=!$("rule").value;$("badge").value=p.badge;$("badgeHint").textContent=p.badge?BADGES[p.badge][1]:"In diesem Modus braucht jeder eine Brosche.";
+  $("badgeBox").hidden=!$("rule").value;$("badgeHint").textContent=p.badge?"Deine Brosche: "+BADGES[p.badge][0]:"Wähle deine Brosche:";
+  [...$("badges").children].forEach((c,i)=>c.setAttribute("aria-pressed",p.badge==i+1));
   $("slots").replaceChildren(...p.dice.map((d,i)=>{const b=el("button",{title:DICE[d].n,onclick:()=>{slot=i;drawSetup();$("slots").children[i].focus()}},img(d));
     b.setAttribute("aria-pressed",i==slot);b.setAttribute("aria-label",`Platz ${i+1}: ${DICE[d].n}`);return b}));
   [...$("shelf").children].forEach((c,t)=>c.setAttribute("aria-pressed",p.dice[slot]==t));
@@ -223,7 +225,6 @@ function drawSetup(){
 function changed(){drawSetup();if(me===0)lobby();if(me>0&&conn?.open&&!S)conn.send({join:team[cur],token})}
 $("shelf").append(...DICE.map((_,t)=>{const c=card(t,"button");c.onclick=()=>{team[cur].dice[slot]=t;slot=(slot+1)%6;changed()};return c}));
 $("name").oninput=e=>{team[cur].name=e.target.value;changed()};
-$("badge").onchange=e=>{team[cur].badge=+e.target.value;changed()};
 $("rule").onchange=changed;
 $("mLocal").onclick=()=>{mode="local";drawSetup()};$("mOnline").onclick=()=>{mode="online";cur=0;drawSetup()};
 $("start").onclick=()=>{
