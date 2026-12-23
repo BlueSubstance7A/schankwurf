@@ -70,22 +70,22 @@ details{margin:12px 0}
 <table><tr><td>Einzelne 1 / 5<td>100 / 50<tr><td>Drei Einsen<td>1000<tr><td>Drei Gleiche<td>Augenzahl × 100<tr><td>Jeder weitere Gleiche<td>verdoppelt<tr><td>1–5 / 2–6 / 1–6<td>500 / 750 / 1500</table></details>
 </main><script>
 const $=id=>document.getElementById(id), el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
-// n: Name, w: Gewichte für 1..6, c/pip: Farben, m: Material [Rauheit, Metall], e: Emblem auf der 1 (24x24), t: Beschreibung
+// n: Name, w: Gewichte für 1..6, k: Dateiname in dice/, c: Farbe ohne 3D, m: Material [Rauheit, Metall], t: Beschreibung
 const DICE=[
-{n:"Knochenwürfel",w:[1,1,1,1,1,1],c:"#eadfc2",pip:"#2c1d14",m:[.55,0],t:"Ehrlich geschnitzt. Jede Zahl fällt gleich oft."},
-{n:"Einäugige",w:[6,2,2,2,2,2],c:"#a93a32",pip:"#ffe9c9",m:[.35,0],e:"M1 12Q12 1 23 12Q12 23 1 12ZM12 7.5A4.5 4.5 0 1 0 12 16.5A4.5 4.5 0 1 0 12 7.5Z",t:"Roter Achat mit wachem Auge. Zeigt dir gern die 1."},
-{n:"Fünferfuchs",w:[2,2,2,2,6,2],c:"#d9812c",pip:"#2a1303",m:[.45,0],e:"M2 2L9 8H15L22 2L19 14L12 22L5 14Z",t:"Schlau und verlässlich: Die 5 kommt dreimal so oft wie jede andere Zahl."},
-{n:"Bleifuss",w:[1,1,1,1,1,4],c:"#5b6672",pip:"#f0f4f8",m:[.5,.2],e:"M7 1H15V13L22 16V22H7Z",t:"Schwer am Boden, darum liegt die 6 oben. Stark für Sechser-Drillinge, riskant mit wenigen Würfeln."},
-{n:"Zwillingsnarr",w:[1,5,5,1,1,1],c:"#4e8f4c",pip:"#f3f0c8",m:[.4,0],e:"M6 3L11.5 12L6 21L.5 12ZM18 3L23.5 12L18 21L12.5 12Z",t:"Liebt die 2 und die 3. Allein wertlos, zu mehreren ein Drillingsjäger."},
-{n:"Treppenbauer",w:[2,3,3,3,3,1],c:"#7d57a6",pip:"#f6e6ff",m:[.35,0],e:"M2 22V16H8V11H14V6H22V22Z",t:"Bevorzugt die mittleren Zahlen und hilft beim Bau von Strassen."},
-{n:"Randgänger",w:[4,1,1,1,4,1],c:"#2f7da8",pip:"#eafaff",m:[.3,.1],e:"M10 3V21L1 12ZM14 3V21L23 12Z",t:"Meist 1 oder 5, also fast immer Punkte. Dafür selten grosse Kombinationen."},
-{n:"Moorgerade",w:[1,4,1,4,1,4],c:"#33291f",pip:"#e8c16d",m:[.6,0],e:"M12 1Q21 12 17.5 18Q12 24 6.5 18Q3 12 12 1Z",t:"Schwarze Mooreiche. Zeigt fast nur gerade Zahlen."}];
+{n:"Knochenwürfel",k:"knochen",w:[1,1,1,1,1,1],c:"#eadfc2",m:[.55,0],t:"Ehrlich geschnitzt. Jede Zahl fällt gleich oft."},
+{n:"Einäugige",k:"einaeugige",w:[6,2,2,2,2,2],c:"#a93a32",m:[.35,0],t:"Roter Achat mit wachem Auge. Zeigt dir gern die 1."},
+{n:"Fünferfuchs",k:"fuchs",w:[2,2,2,2,6,2],c:"#d9812c",m:[.45,0],t:"Schlau und verlässlich: Die 5 kommt dreimal so oft wie jede andere Zahl."},
+{n:"Bleifuss",k:"bleifuss",w:[1,1,1,1,1,4],c:"#5b6672",m:[.5,.2],t:"Schwer am Boden, darum liegt die 6 oben. Stark für Sechser-Drillinge, riskant mit wenigen Würfeln."},
+{n:"Zwillingsnarr",k:"narr",w:[1,5,5,1,1,1],c:"#4e8f4c",m:[.4,0],t:"Liebt die 2 und die 3. Allein wertlos, zu mehreren ein Drillingsjäger."},
+{n:"Treppenbauer",k:"treppe",w:[2,3,3,3,3,1],c:"#7d57a6",m:[.35,0],t:"Bevorzugt die mittleren Zahlen und hilft beim Bau von Strassen."},
+{n:"Randgänger",k:"rand",w:[4,1,1,1,4,1],c:"#2f7da8",m:[.3,.1],t:"Meist 1 oder 5, also fast immer Punkte. Dafür selten grosse Kombinationen."},
+{n:"Moorgerade",k:"moor",w:[1,4,1,4,1,4],c:"#33291f",m:[.6,0],t:"Schwarze Mooreiche. Zeigt fast nur gerade Zahlen."}];
 const BADGES=[["Keine Brosche","Du spielst ohne Sonderfähigkeit."],["Müllerrad","Einmal pro Spiel: die liegenden Würfel neu werfen, auch nach einem Fehlwurf."],
 ["Zwillingsmond","Einmal pro Spiel: Die Punkte dieses Zuges zählen beim Sichern doppelt."],
 ["Schmiedehammer","Einmal pro Spiel: einen ausgewählten Würfel auf die 1 drehen."],
 ["Rabenfeder","Einmal pro Spiel, automatisch: Ein Fehlwurf sichert die Zugpunkte, statt sie zu verlieren."],
 ["Reisesack","Du startest mit 300 Punkten."],["Eisenriegel","Die Broschen aller Gegner wirken nicht."]];
-const LOCK=6,MAX=6,PIPS=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+const LOCK=6,MAX=6;
 
 // --- Regeln ---
 function score(f){ // Punkte, wenn JEDER Würfel wertet, sonst 0
@@ -149,21 +149,8 @@ function canBadge(){const p=S.p[S.turn];if(p.used||!works(S,S.turn))return false
   return p.badge==1?S.phase=="pick"||S.phase=="bust":S.phase=="pick"&&(p.badge==2||p.badge==3&&S.sel.filter(Boolean).length==1)}
 
 // --- Würfelbilder, für Menü und 3D ---
-function face(t,v,z=256,relief=false){
-  const d=DICE[t],c=el("canvas",{width:z,height:z}),g=c.getContext("2d");
-  g.fillStyle=relief?"#fff":d.c;g.fillRect(0,0,z,z);
-  if(!relief){ // Maserung
-    let s=t*97+v*13+1;const r=()=>(s=s*16807%2147483647)/2147483647;
-    for(let i=0;i<70;i++){g.strokeStyle=(r()<.5?"#ffffff":"#000000")+(t==1||t==6?"30":"1c");g.lineWidth=1+r()*3;const y=r()*z,k=(r()-.5)*z*(t==1||t==5||t==6?.9:.15);
-      g.beginPath();g.moveTo(-9,y);g.bezierCurveTo(z*.3,y+k,z*.7,y-k,z+9,y+k*.4);g.stroke()}}
-  if(t){g.strokeStyle=relief?"#777":d.pip+"88";g.lineWidth=z*.014;g.beginPath();g.roundRect(z*.09,z*.09,z*.82,z*.82,z*.1);g.stroke()}
-  g.fillStyle=relief?"#000":d.pip;
-  if(v==1&&d.e){g.translate(z*.29,z*.29);g.scale(z*.42/24,z*.42/24);g.fill(new Path2D(d.e),"evenodd");return c}
-  for(const p of PIPS[v]){g.beginPath();g.arc(z*(.26+p%3*.24),z*(.26+Math.floor(p/3)*.24),z*(v==1?.12:.088),0,7);g.fill()}
-  return c;
-}
-const icons=DICE.map((_,t)=>face(t,1,96).toDataURL());
-const img=t=>el("img",{className:"d",src:icons[t],alt:DICE[t].n});
+const face=(t,v)=>`dice/${DICE[t].k}_${v}.webp`;
+const img=t=>el("img",{className:"d",src:face(t,1),alt:DICE[t].n});
 function card(t,tag="div"){const d=DICE[t],sum=d.w.reduce((a,b)=>a+b);
   return el(tag,{className:"card"+(tag=="div"?" panel":"")},img(t),el("b",{textContent:d.n}),el("small",{textContent:d.t}),
     el("span",{className:"odds"},...d.w.map((x,i)=>{const e=el("span",{textContent:`${i+1}: ${Math.round(x/sum*100)}%`});e.style.setProperty("--h",x/sum*52+"px");return e})))}
@@ -342,7 +329,10 @@ for(const [x,z,y] of [[-4.9,2.3,0],[-4.5,2.6,0],[-4.75,2.4,.07]])add(new T.Cylin
 // Würfel
 const geo=new RoundedBoxGeometry(SIZE,SIZE,SIZE,5,.17),SIDES=[2,5,1,6,3,4],cache={};
 const N={2:V(1,0,0),5:V(-1,0,0),1:V(0,1,0),6:V(0,-1,0),3:V(0,0,1),4:V(0,0,-1)};
-const skin=t=>cache[t]??=SIDES.map(v=>new T.MeshPhysicalMaterial({map:tex(face(t,v)),bumpMap:new T.CanvasTexture(face(t,v,256,true)),bumpScale:2.5,roughness:DICE[t].m[0],metalness:DICE[t].m[1],clearcoat:.35,clearcoatRoughness:.35}));
+// Fehlt eine Textur (auch immer bei file://), wäre der Würfel ohne Augen: dann zurück zu den flachen Knöpfen.
+function flat(){if(!window.view)return;window.view=null;R.setAnimationLoop(null);R.domElement.remove();box.classList.add("flat");dieEls.forEach(b=>b.style.width=b.style.height="");if(S)draw()}
+const loader=new T.TextureLoader(),load=u=>{const t=loader.load(u,undefined,undefined,flat);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t};
+const skin=t=>cache[t]??=SIDES.map(v=>{const map=load(face(t,v));return new T.MeshPhysicalMaterial({map,bumpMap:map,bumpScale:1.5,roughness:DICE[t].m[0],metalness:DICE[t].m[1],clearcoat:.25,clearcoatRoughness:.4})});
 const D=[0,1,2,3,4,5].map(()=>{const m=add(geo,skin(0),0,SIZE/2,0);
   const ring=add(new T.TorusGeometry(1.02,.05,10,48),new T.MeshBasicMaterial({color:"#ffcf5a"}),0,.05,0);ring.rotation.x=Math.PI/2;ring.castShadow=false;ring.visible=false;
   return{m,ring,p:V(0,0,0),q:new T.Quaternion(),s:1,key:""}});
@@ -389,7 +379,7 @@ function frame(now=performance.now()){
     const st=dieEls[i].style,z=(b.x-a.x)*w+"px";st.left=(a.x+1)/2*w+"px";st.top=(1-a.y)/2*h+"px";st.width=st.height=z});
   R.render(scene,cam);
 }
-box.classList.remove("flat");box.prepend(R.domElement);window.view={update,frame};
+box.classList.remove("flat");box.prepend(R.domElement);window.view={update,frame};DICE.forEach((_,t)=>skin(t));
 if(S)draw();
 R.setAnimationLoop(()=>frame());
 </script></body></html>
