@@ -42,8 +42,34 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px;border-bottom:1px s
 details{margin:12px 0}
 @media(max-width:600px){#table{height:94vw}main{padding:8px}.pl{padding:5px 8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Schiefertafel: Tisch oben, darunter eine Kreidetafel mit drei Feldern */
+:root{--ink:#edf0e8;--brass:#f2cf6b;--line:#7d8a86;--panel:#232c2cf5}
+body{font-family:"Trebuchet MS","Segoe UI",sans-serif;font-size:16px;background:#171d1d}
+.panel{border:2px solid #6b4a2a;border-radius:4px;box-shadow:none}
+button,select,input{background:none;border:2px dashed var(--line);border-radius:4px}
+select option{background:#232c2c}
+button:hover:enabled{background:#ffffff14}button[aria-pressed=true]{border:2px solid var(--brass);box-shadow:none}
+.main{color:#1d2424;background:var(--brass);border:2px solid var(--brass)}.main:hover:enabled{background:#ffe08a}
+h1{text-shadow:none;letter-spacing:.04em}.pl{background:none;border:0;border-bottom:2px dashed #7d8a8677;border-radius:0}
+.pl.on{box-shadow:none;background:#ffffff12;border-bottom:2px solid var(--brass)}
+#table{border:0;border-radius:4px}.die{border:0!important}
+@media(min-width:900px){
+.play main{max-width:1500px}
+.play h1{float:left;font-size:1.5em;margin:2px 0}.play .vol{justify-content:flex-end;margin:4px 0 8px}
+.play #game{clear:both;display:grid;grid-template:"tisch tisch tisch" minmax(300px,calc(100vh - 330px)) "namen text buch" auto "namen tat buch" auto "namen info buch" 1fr/minmax(220px,1fr) minmax(330px,1.3fr) minmax(280px,1.1fr);column-gap:0;border:10px solid #5a3b20;border-radius:6px;background:#232c2c}
+.play #table{grid-area:tisch;height:auto;border-radius:0;box-shadow:none;border-bottom:10px solid #5a3b20}
+.play #players{grid-area:namen;flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;gap:0;margin:0;padding:6px 10px;max-height:232px;overflow-y:auto}
+.play .pl{flex:none;max-width:none}
+.play #msg{grid-area:text;margin:10px 12px 6px;font-size:1.1em}.play #game>.row:not(#players){grid-area:tat;margin:4px 12px}
+.play #game>h2{display:none}
+.play #log{grid-area:buch;width:100%;margin:0;border:0;max-height:232px;font-size:14px}.play #log b{flex:1 1 80px}.play #log em{order:1}.play #log .st{order:2}.play #log .st img{width:20px}
+.play #info{grid-area:info;margin:4px 12px 8px;min-height:104px;max-width:none}.play #info .card{border:0;padding:4px;font-size:13px;grid-template-columns:36px 1fr}.play #info .odds{display:none}
+/* ab vier Spielern: kompakt in zwei Spalten */
+.play #players:has(.pl:nth-child(4)) :is(.mini,.bar){display:none}
+.play #players:has(.pl:nth-child(4)){flex-flow:row wrap}
+.play #players:has(.pl:nth-child(4)) .pl{flex:0 0 50%;min-height:70px;padding:5px;font-size:14px}
+.play #players:has(.pl:nth-child(4)) .b{width:32px;margin-right:6px}}
 </style>
-<link rel="stylesheet" href="varianten.css"><script>document.documentElement.dataset.v=new URLSearchParams(location.search).get("v")||1</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","rounded":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js"},
 "integrity":{"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js":"sha384-IDC7sAMAIMB/TZ6dgKKPPAKZ2bXXXP8+FBMBC8cU319eBhKITx+PaalhfDkDNH28","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js":"sha384-S52/WAm3DaIIFna675h5dmavqea/akLlPFtPdnzgWWhnz+/nMqR6PPsSXPOd8Gpw"}}</script>
 </head><body><main>
@@ -77,9 +103,8 @@ details{margin:12px 0}
 <p>Wirf sechs Würfel und lege mindestens einen wertenden beiseite. Er bleibt fest auf dem Ablagebrett. Danach sicherst du die Punkte oder wirfst mit den übrigen weiter. Wertet ein Wurf gar nicht, ist der Zug verloren. Sind alle sechs beiseitegelegt, wirfst du wieder mit allen.</p>
 <table><tr><td>Einzelne 1 / 5<td>100 / 50<tr><td>Drei Einsen<td>1000<tr><td>Drei Gleiche<td>Augenzahl × 100<tr><td>Jeder weitere Gleiche<td>verdoppelt<tr><td>1–5 / 2–6 / 1–6<td>500 / 750 / 1500</table></details>
 <p style="text-align:center;font-size:13px;opacity:.75">Musik und Klänge erstellt mit ElevenLabs (elevenlabs.io)</p>
-<nav id="pickV" aria-label="Entwurf"><a href="?v=1">1 Vollbild</a><a href="?v=2">2 Wirtsbuch</a><a href="?v=3">3 Schiefertafel</a></nav>
 </main><script>
-for(const a of document.querySelectorAll("#pickV a"))if(a.search.endsWith("="+document.documentElement.dataset.v))a.setAttribute("aria-current","true");
+
 const $=id=>document.getElementById(id), el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 // n: Name, w: Gewichte für 1..6, k: Dateiname in dice/, c: Farbe ohne 3D, m: Material [Rauheit, Metall], t: Beschreibung
 const DICE=[
@@ -429,7 +454,7 @@ function pose(d,now){
 const a=V(),b=V();
 function frame(now=performance.now()){
   const w=box.clientWidth,h=box.clientHeight;if(!w||!D[0].key)return;
-  if(cam.aspect!=w/h||R.domElement.dataset.w!=w){const weit=+getComputedStyle(box).getPropertyValue("--weit")||1;R.setSize(w,h,false);R.domElement.dataset.w=w;cam.aspect=w/h;cam.fov=2*Math.atan(Math.max(.44/cam.aspect,.255)*weit)*180/Math.PI;cam.updateProjectionMatrix();cam.updateMatrixWorld()}
+  if(cam.aspect!=w/h||R.domElement.dataset.w!=w){R.setSize(w,h,false);R.domElement.dataset.w=w;cam.aspect=w/h;cam.fov=2*Math.atan(Math.max(.44/cam.aspect,.255))*180/Math.PI;cam.updateProjectionMatrix();cam.updateMatrixWorld()}
   const c=(now-cupAt)/700,t=c<0||c>1?0:c;cup.rotation.z=-Math.sin(t*Math.PI)*1.0+(t<.45?Math.sin(t*60)*.12*(t>0):0);cup.position.y=Math.sin(t*Math.PI)*.7;
   if(!calm){glow.intensity=9+Math.sin(now/90)*.8+Math.sin(now/233)*1.6;flame.scale.set(1,1.9+Math.sin(now/110)*.2,1)}else flame.scale.y=1.9;
   D.forEach((d,i)=>{pose(d,now);
