@@ -168,33 +168,25 @@ function card(t,tag="div"){const d=DICE[t],sum=d.w.reduce((a,b)=>a+b);
   return el(tag,{className:"card"+(tag=="div"?" panel":"")},img(t),el("b",{textContent:d.n}),el("small",{textContent:d.t}),
     el("span",{className:"odds"},...d.w.map((x,i)=>{const e=el("span",{textContent:`${i+1}: ${Math.round(x/sum*100)}%`});e.style.setProperty("--h",x/sum*52+"px");return e})))}
 
-// --- Klang: Dateien in klang/, nur die Siegesfanfare entsteht im Browser ---
-let ac=null,music,sfx,plucks={},sounds={};
+// --- Klang: Dateien in klang/ ---
+let ac=null,music,sfx,sounds={};
 const vol=id=>+$(id).value;
 function setupAudio(ctx){
-  ac=ctx;plucks={};sounds={};
+  ac=ctx;sounds={};
   const out=ac.createDynamicsCompressor(),len=ac.sampleRate*1.6,ir=ac.createBuffer(2,len,ac.sampleRate),rev=ac.createConvolver(),wet=ac.createGain();
   for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**3}
   rev.buffer=ir;wet.gain.value=.12;out.connect(ac.destination);rev.connect(wet).connect(out);
   music=ac.createGain();sfx=ac.createGain();setVol();
   music.connect(out);sfx.connect(out);sfx.connect(rev);
   // Fehlt eine Datei (auch immer bei file://), bleibt nur dieser Klang stumm.
-  return Promise.all(["musik","becher","aufprall1","aufprall2","aufprall3","muenzen","fehlwurf"].map(async n=>{try{
+  return Promise.all(["musik","becher","aufprall1","aufprall2","aufprall3","muenzen","fehlwurf","sieg"].map(async n=>{try{
     const q=await fetch(`klang/${n}.mp3`);if(!q.ok)return;const b=sounds[n]=await ctx.decodeAudioData(await q.arrayBuffer());
     if(n=="musik"){const m=ctx.createBufferSource();m.buffer=b;m.loop=true;m.connect(music);m.start()}}catch{}}));
 }
 function setVol(){$("mute").textContent=vol("volM")?"Musik ausschalten":"Musik einschalten";if(ac){music.gain.value=vol("volM")*.7;sfx.gain.value=vol("volS")}}
 function play(buf,to,t,g,rate=1){const s=ac.createBufferSource(),v=ac.createGain();s.buffer=buf;s.playbackRate.value=rate;v.gain.value=g;s.connect(v).connect(to);s.start(Math.max(t,ac.currentTime))}
-function pluck(m,t,g,to=sfx){ // Laute: gezupfte Saite nach Karplus-Strong
-  if(!plucks[m]){const sr=ac.sampleRate,f=440*2**((m-69)/12),N=Math.round(sr/f-.5),b=ac.createBuffer(1,sr*1.8,sr),d=b.getChannelData(0);
-    let q=0;for(let i=0;i<N;i++)d[i]=q=q*.45+(Math.random()*2-1)*.55;
-    for(let i=N;i<d.length;i++)d[i]=(d[i-N]+d[Math.max(0,i-N-1)])*.4985;
-    for(let i=0;i<d.length;i++)d[i]*=Math.min(1,(d.length-i)/(sr*.3));
-    plucks[m]={b,rate:f*(N+.5)/sr}} // gleicht die ganzzahlige Saitenlänge aus
-  play(plucks[m].b,to,t,g,plucks[m].rate)}
 const sample=(n,delay,g,rate=1)=>{if(ac&&sounds[n])play(sounds[n],sfx,ac.currentTime+delay,g,rate)};
 const clack=(delay,g)=>sample("aufprall"+(1+Math.floor(Math.random()*3)),delay,g,.88+Math.random()*.3);
-const chime=(notes,gap,g)=>{if(ac)notes.forEach((m,i)=>pluck(m,ac.currentTime+i*gap,g))};
 for(const [id,std] of [["volM",.4],["volS",.7]]){let v=null;try{v=localStorage.getItem("schankwurf-"+id)}catch{}
   $(id).value=v??std;$(id).oninput=()=>{setVol();try{localStorage.setItem("schankwurf-"+id,$(id).value)}catch{}}}
 let lastM=vol("volM")||.4;setVol();
@@ -205,7 +197,7 @@ document.addEventListener("visibilitychange",()=>{if(ac)document.hidden?ac.suspe
 let heard=null;
 function hear(){ // Klang zu dem, was sich seit der letzten Anzeige geändert hat
   const n={phase:S.phase,rolls:S.rolls,sel:S.sel.join(),total:S.p.reduce((a,p)=>a+p.score,0)},o=heard;heard=n;if(!o)return;
-  if(n.phase=="over"&&o.phase!="over")chime([62,66,69,74,78,81],.11,.6);
+  if(n.phase=="over"&&o.phase!="over")sample("sieg",0,.65);
   else if(n.total>o.total)sample("muenzen",0,.6);
   else if(n.phase=="bust"&&(o.phase!="bust"||n.rolls!=o.rolls))sample("fehlwurf",0,.55);
   else if(n.rolls==o.rolls&&n.phase=="pick"&&n.sel!=o.sel)clack(0,.35)}
