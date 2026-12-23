@@ -43,6 +43,7 @@ details{margin:12px 0}
 @media(max-width:600px){#table{height:94vw}main{padding:8px}.pl{padding:5px 8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<link rel="stylesheet" href="varianten.css"><script>document.documentElement.dataset.v=new URLSearchParams(location.search).get("v")||1</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","rounded":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js"},
 "integrity":{"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js":"sha384-IDC7sAMAIMB/TZ6dgKKPPAKZ2bXXXP8+FBMBC8cU319eBhKITx+PaalhfDkDNH28","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js":"sha384-S52/WAm3DaIIFna675h5dmavqea/akLlPFtPdnzgWWhnz+/nMqR6PPsSXPOd8Gpw"}}</script>
 </head><body><main>
@@ -76,7 +77,9 @@ details{margin:12px 0}
 <p>Wirf sechs Würfel und lege mindestens einen wertenden beiseite. Er bleibt fest auf dem Ablagebrett. Danach sicherst du die Punkte oder wirfst mit den übrigen weiter. Wertet ein Wurf gar nicht, ist der Zug verloren. Sind alle sechs beiseitegelegt, wirfst du wieder mit allen.</p>
 <table><tr><td>Einzelne 1 / 5<td>100 / 50<tr><td>Drei Einsen<td>1000<tr><td>Drei Gleiche<td>Augenzahl × 100<tr><td>Jeder weitere Gleiche<td>verdoppelt<tr><td>1–5 / 2–6 / 1–6<td>500 / 750 / 1500</table></details>
 <p style="text-align:center;font-size:13px;opacity:.75">Musik und Klänge erstellt mit ElevenLabs (elevenlabs.io)</p>
+<nav id="pickV" aria-label="Entwurf"><a href="?v=1">1 Vollbild</a><a href="?v=2">2 Wirtsbuch</a><a href="?v=3">3 Schiefertafel</a></nav>
 </main><script>
+for(const a of document.querySelectorAll("#pickV a"))if(a.search.endsWith("="+document.documentElement.dataset.v))a.setAttribute("aria-current","true");
 const $=id=>document.getElementById(id), el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 // n: Name, w: Gewichte für 1..6, k: Dateiname in dice/, c: Farbe ohne 3D, m: Material [Rauheit, Metall], t: Beschreibung
 const DICE=[
@@ -426,7 +429,7 @@ function pose(d,now){
 const a=V(),b=V();
 function frame(now=performance.now()){
   const w=box.clientWidth,h=box.clientHeight;if(!w||!D[0].key)return;
-  if(cam.aspect!=w/h||R.domElement.dataset.w!=w){R.setSize(w,h,false);R.domElement.dataset.w=w;cam.aspect=w/h;cam.fov=2*Math.atan(Math.max(.44/cam.aspect,.255))*180/Math.PI;cam.updateProjectionMatrix();cam.updateMatrixWorld()}
+  if(cam.aspect!=w/h||R.domElement.dataset.w!=w){const weit=+getComputedStyle(box).getPropertyValue("--weit")||1;R.setSize(w,h,false);R.domElement.dataset.w=w;cam.aspect=w/h;cam.fov=2*Math.atan(Math.max(.44/cam.aspect,.255)*weit)*180/Math.PI;cam.updateProjectionMatrix();cam.updateMatrixWorld()}
   const c=(now-cupAt)/700,t=c<0||c>1?0:c;cup.rotation.z=-Math.sin(t*Math.PI)*1.0+(t<.45?Math.sin(t*60)*.12*(t>0):0);cup.position.y=Math.sin(t*Math.PI)*.7;
   if(!calm){glow.intensity=9+Math.sin(now/90)*.8+Math.sin(now/233)*1.6;flame.scale.set(1,1.9+Math.sin(now/110)*.2,1)}else flame.scale.y=1.9;
   D.forEach((d,i)=>{pose(d,now);

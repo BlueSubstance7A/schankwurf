@@ -1,0 +1,81 @@
+/* Drei Entwürfe zum Vergleichen: ?v=1 bis ?v=3. Nach der Wahl bleibt nur einer. */
+#pickV{position:fixed;right:8px;bottom:8px;z-index:9;display:flex;gap:4px;font:13px sans-serif}
+#pickV a{padding:5px 10px;border-radius:5px;background:#000c;color:#fff;text-decoration:none}#pickV a[aria-current]{background:#fff;color:#000}
+html #table .die{border:0;padding:0;border-radius:18%}
+
+/* 1 Vollbild: der Tisch füllt das Fenster, alles andere schwebt am Rand */
+[data-v="1"]{--panel:#120b07d9;--line:#a07c4466}
+[data-v="1"] button,[data-v="1"] select,[data-v="1"] input{background:#1c120bd9;border-radius:99px;padding:9px 18px}
+[data-v="1"] .main{background:var(--brass);border-color:var(--brass)}
+[data-v="1"] .card,[data-v="1"] .slots button{border-radius:12px;padding:10px 14px}[data-v="1"] .slots button{padding:5px}
+[data-v="1"] .vol input{padding:0}[data-v="1"] .panel{border-radius:16px}
+@media(min-width:900px){
+[data-v="1"] .play main{max-width:none;padding:0}
+[data-v="1"] .play h1{display:none}
+[data-v="1"] .play #game{position:relative;height:100vh;min-height:600px}
+[data-v="1"] .play #table{--weit:1.32;position:absolute;inset:0;height:auto;border:0;border-radius:0;box-shadow:none}
+[data-v="1"] .play #game>:not(#table){position:absolute;z-index:2;margin:0}
+[data-v="1"] .play .vol{position:absolute;top:10px;right:14px;z-index:3;margin:0;width:250px;font-size:13px;gap:5px 10px;justify-content:flex-end}
+[data-v="1"] .play .vol input{width:62px}[data-v="1"] .play .vol button{padding:4px 12px}
+[data-v="1"] .play #players{top:10px;left:14px;right:280px;justify-content:flex-start;align-items:stretch}
+[data-v="1"] .pl{flex:0 1 250px;border-radius:14px}
+[data-v="1"] .play #msg{bottom:74px;left:0;right:0;text-shadow:0 1px 4px #000,0 0 14px #000;pointer-events:none}
+[data-v="1"] .play #game>.row:not(#players){bottom:18px;left:0;right:0;pointer-events:none}[data-v="1"] .play #game>.row button{pointer-events:auto;box-shadow:0 4px 14px #000a}
+[data-v="1"] .play #game>h2{display:none}
+[data-v="1"] .play #log{left:14px;bottom:14px;width:270px;max-height:min(220px,28vh);font-size:14px}
+[data-v="1"] .play #log b{flex:1 1 60px}[data-v="1"] .play #log em{order:1}[data-v="1"] .play #log .st{order:2}[data-v="1"] .play #log .st img{width:18px}
+[data-v="1"] .play #info{right:14px;bottom:44px;width:250px;min-height:0}[data-v="1"] .play #info .card{font-size:13px;grid-template-columns:36px 1fr;padding:10px 12px}
+[data-v="1"] .play #info .odds{height:44px}[data-v="1"] .play #info .odds span{font-size:9px}}
+
+/* 2 Wirtsbuch: Tisch links, rechts eine aufgeschlagene Seite aus Pergament */
+[data-v="2"]{--papier:#e9d9b4;--tinte:#2d1e12;--siegel:#8c2b20}
+[data-v="2"] .panel,[data-v="2"] .pl{--ink:var(--tinte);--brass:var(--siegel);--line:#a48a5c;color:var(--tinte);background:linear-gradient(100deg,#dcc898,var(--papier) 12% 85%,#dfcc9f);border-radius:3px}
+[data-v="2"] button,[data-v="2"] select,[data-v="2"] input{color:var(--tinte);background:#d9c594;border-color:#8d744a;border-radius:3px}
+[data-v="2"] button:hover:enabled{background:#f1e5c6}
+[data-v="2"] .main{color:#fff3dc;background:var(--siegel);border-color:#c0604f}[data-v="2"] .main:hover:enabled{background:#a8392b}
+[data-v="2"] button[aria-pressed=true]{border-color:var(--siegel);box-shadow:inset 0 0 0 2px var(--siegel)}
+[data-v="2"] .pl .bar{background:#0002}[data-v="2"] .pl.on{box-shadow:inset 6px 0 var(--siegel);border-color:var(--siegel)}
+[data-v="2"] #log .bust em{color:#6d5a40;text-decoration:line-through}
+[data-v="2"] #table{border:0;border-radius:3px}
+@media(min-width:900px){
+[data-v="2"] .play main{max-width:1560px}
+[data-v="2"] .play h1{float:left;font-size:1.7em;margin:2px 0}[data-v="2"] .play .vol{justify-content:flex-end;margin:4px 0 10px}
+[data-v="2"] .play #game{clear:both;display:grid;grid-template:"tisch namen" auto "tisch titel" auto "tisch buch" 1fr "text wissen" auto "tat wissen" auto/minmax(0,1fr) 330px;column-gap:16px;height:calc(100vh - 74px);min-height:560px}
+[data-v="2"] .play #table{grid-area:tisch;height:auto;min-height:0}
+[data-v="2"] .play #players{grid-area:namen;flex-direction:column;align-items:stretch;gap:6px;margin:0}[data-v="2"] .play .pl{flex:none;max-width:none}
+[data-v="2"] .play #game>h2{grid-area:titel;margin:10px 0 4px!important;font-size:1.15em!important;color:var(--papier)}
+[data-v="2"] .play #log{grid-area:buch;width:100%;max-height:none;min-height:0;margin:0;font-size:15px}
+[data-v="2"] .play #log b{flex:1 1 90px}[data-v="2"] .play #log em{order:1}[data-v="2"] .play #log .st{order:2}
+[data-v="2"] .play #msg{grid-area:text;margin:10px 0 4px}[data-v="2"] .play #game>.row:not(#players){grid-area:tat;margin:4px 0}
+[data-v="2"] .play #info{grid-area:wissen;width:100%;margin:8px 0 0;min-height:104px}[data-v="2"] .play #info .card{font-size:13px;grid-template-columns:36px 1fr;padding:8px 12px}[data-v="2"] .play #info .odds{display:none}}
+
+/* 3 Schiefertafel: Tisch oben, darunter eine Kreidetafel mit drei Feldern */
+[data-v="3"]{--ink:#edf0e8;--brass:#f2cf6b;--line:#7d8a86;--panel:#232c2cf5}
+[data-v="3"] body{font-family:"Trebuchet MS","Segoe UI",sans-serif;font-size:16px;background:#171d1d}
+[data-v="3"] .panel{border:2px solid #6b4a2a;border-radius:4px;box-shadow:none}
+[data-v="3"] button,[data-v="3"] select,[data-v="3"] input{background:none;border:2px dashed var(--line);border-radius:4px}
+[data-v="3"] select option{background:#232c2c}
+[data-v="3"] button:hover:enabled{background:#ffffff14}[data-v="3"] button[aria-pressed=true]{border:2px solid var(--brass);box-shadow:none}
+[data-v="3"] .main{color:#1d2424;background:var(--brass);border:2px solid var(--brass)}[data-v="3"] .main:hover:enabled{background:#ffe08a}
+[data-v="3"] h1{text-shadow:none;letter-spacing:.04em}[data-v="3"] .pl{background:none;border:0;border-bottom:2px dashed #7d8a8677;border-radius:0}
+[data-v="3"] .pl.on{box-shadow:none;background:#ffffff12;border-bottom:2px solid var(--brass)}
+[data-v="3"] #table{border:0;border-radius:4px}
+@media(min-width:900px){
+[data-v="3"] .play main{max-width:1500px}
+[data-v="3"] .play h1{float:left;font-size:1.5em;margin:2px 0}[data-v="3"] .play .vol{justify-content:flex-end;margin:4px 0 8px}
+[data-v="3"] .play #game{clear:both;display:grid;grid-template:"tisch tisch tisch" minmax(300px,calc(100vh - 330px)) "namen text buch" auto "namen tat buch" auto "namen info buch" 1fr/minmax(220px,1fr) minmax(330px,1.3fr) minmax(280px,1.1fr);column-gap:0;border:10px solid #5a3b20;border-radius:6px;background:#232c2c}
+[data-v="3"] .play #table{grid-area:tisch;height:auto;border-radius:0;box-shadow:none;border-bottom:10px solid #5a3b20}
+[data-v="3"] .play #players{grid-area:namen;flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;gap:0;margin:0;padding:6px 10px;max-height:232px;overflow-y:auto}
+[data-v="3"] .play .pl{flex:none;max-width:none}
+[data-v="3"] .play #msg{grid-area:text;margin:10px 12px 6px;font-size:1.1em}[data-v="3"] .play #game>.row:not(#players){grid-area:tat;margin:4px 12px}
+[data-v="3"] .play #game>h2{display:none}
+[data-v="3"] .play #log{grid-area:buch;width:100%;margin:0;border:0;max-height:232px;font-size:14px}[data-v="3"] .play #log b{flex:1 1 80px}[data-v="3"] .play #log em{order:1}[data-v="3"] .play #log .st{order:2}[data-v="3"] .play #log .st img{width:20px}
+[data-v="3"] .play #info{grid-area:info;margin:4px 12px 8px;min-height:104px;max-width:none}[data-v="3"] .play #info .card{border:0;padding:4px;font-size:13px;grid-template-columns:36px 1fr}[data-v="3"] .play #info .odds{display:none}}
+
+/* Schmale Fenster und viele Spieler */
+@media(min-width:900px) and (max-width:1250px){
+[data-v="1"] .play #game>.row:not(#players){left:290px;right:270px}[data-v="1"] .play #msg{left:290px;right:270px;bottom:128px}}
+@media(min-width:900px){
+[data-v="2"] .play #players:has(.pl:nth-child(4)) :is(.mini,.bar),[data-v="3"] .play #players:has(.pl:nth-child(4)) :is(.mini,.bar){display:none}
+[data-v="2"] .play #players:has(.pl:nth-child(4)) .pl{padding:3px 10px;min-height:50px;font-size:15px}[data-v="2"] .play #players:has(.pl:nth-child(4)) .b{width:38px}
+[data-v="3"] .play #players:has(.pl:nth-child(4)){flex-flow:row wrap}[data-v="3"] .play #players:has(.pl:nth-child(4)) .pl{flex:0 0 50%;min-height:70px;padding:5px;font-size:14px}[data-v="3"] .play #players:has(.pl:nth-child(4)) .b{width:32px;margin-right:6px}}
