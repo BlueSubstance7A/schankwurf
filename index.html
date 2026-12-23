@@ -32,7 +32,7 @@ button[aria-pressed=true]{border-color:var(--brass);box-shadow:inset 0 0 0 1px v
 .flat .die{position:static;translate:none;font-size:64px;line-height:1.1;padding:4px 10px}.flat .die[aria-pressed=true]{outline:3px solid var(--brass)}.flat .die.kept{opacity:.45}
 #msg{text-align:center;min-height:1.6em;margin:12px 0;font-size:1.25em}
 #info{max-width:560px;margin:12px auto;min-height:140px}#info .card{font-size:16px}
-.vol{margin:4px 0;font-size:15px}.vol label{display:flex;align-items:center;gap:8px}.vol input{padding:0;width:130px;accent-color:var(--brass)}
+.vol{margin:4px 0;font-size:15px}.vol button{padding:4px 12px}.vol label{display:flex;align-items:center;gap:8px}.vol input{padding:0;width:130px;accent-color:var(--brass)}
 #badgeHint{margin:6px 0}.b{display:block;width:100%}.pl .b{float:left;width:46px;margin-right:9px}.pl .b.out{filter:grayscale(1);opacity:.45}
 table{border-collapse:collapse;width:100%}td{padding:3px 8px;border-bottom:1px solid #8a6a3855}
 details{margin:12px 0}
@@ -43,7 +43,7 @@ details{margin:12px 0}
 "integrity":{"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js":"sha384-IDC7sAMAIMB/TZ6dgKKPPAKZ2bXXXP8+FBMBC8cU319eBhKITx+PaalhfDkDNH28","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js":"sha384-S52/WAm3DaIIFna675h5dmavqea/akLlPFtPdnzgWWhnz+/nMqR6PPsSXPOd8Gpw"}}</script>
 </head><body><main>
 <h1>Schankwurf</h1>
-<div class="row vol"><label>Musik <input type="range" id="volM" min="0" max="1" step=".05"></label><label>Klänge <input type="range" id="volS" min="0" max="1" step=".05"></label></div>
+<div class="row vol"><button id="mute"></button><label>Musik <input type="range" id="volM" min="0" max="1" step=".05"></label><label>Klänge <input type="range" id="volS" min="0" max="1" step=".05"></label></div>
 <section id="setup">
  <div class="row"><button id="mLocal">Am selben Gerät</button><button id="mOnline">Online mit Freunden</button></div>
  <div class="row" id="tabs"></div>
@@ -169,7 +169,7 @@ function setupAudio(ctx){
   music=ac.createGain();sfx=ac.createGain();setVol();
   for(const g of [music,sfx]){g.connect(out);g.connect(rev)}
 }
-function setVol(){if(ac){music.gain.value=vol("volM")*.7;sfx.gain.value=vol("volS")}}
+function setVol(){$("mute").textContent=vol("volM")?"Musik ausschalten":"Musik einschalten";if(ac){music.gain.value=vol("volM")*.7;sfx.gain.value=vol("volS")}}
 function play(buf,to,t,g,rate=1){const s=ac.createBufferSource(),v=ac.createGain();s.buffer=buf;s.playbackRate.value=rate;v.gain.value=g;s.connect(v).connect(to);s.start(Math.max(t,ac.currentTime))}
 function pluck(m,t,g,to=music){ // Laute: gezupfte Saite nach Karplus-Strong
   if(!plucks[m]){const sr=ac.sampleRate,f=440*2**((m-69)/12),N=Math.round(sr/f-.5),b=ac.createBuffer(1,sr*1.8,sr),d=b.getChannelData(0);
@@ -202,6 +202,8 @@ function chime(notes,gap,g){if(ac)notes.forEach((m,i)=>pluck(m,ac.currentTime+i*
 function coins(){if(ac)for(let i=0;i<5;i++)hit(2600+Math.random()*1900,.16,ac.currentTime+i*.06+Math.random()*.02,.16,sfx,.08)}
 for(const [id,std] of [["volM",.4],["volS",.7]]){let v=null;try{v=localStorage.getItem("schankwurf-"+id)}catch{}
   $(id).value=v??std;$(id).oninput=()=>{setVol();try{localStorage.setItem("schankwurf-"+id,$(id).value)}catch{}}}
+let lastM=vol("volM")||.4;setVol();
+$("mute").onclick=()=>{const v=vol("volM");if(v)lastM=v;$("volM").value=v?0:lastM;$("volM").oninput()};
 // Browser erlauben Ton erst nach einer Eingabe.
 for(const ev of ["pointerdown","keydown"])addEventListener(ev,()=>{if(!ac)setupAudio(new AudioContext());else if(ac.state=="suspended")ac.resume()});
 document.addEventListener("visibilitychange",()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
