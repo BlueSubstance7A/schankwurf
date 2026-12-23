@@ -70,6 +70,7 @@ details{margin:12px 0}
 <details class="panel"><summary>Regeln und Punkte</summary>
 <p>Wirf sechs Würfel und lege mindestens einen wertenden beiseite. Er bleibt fest auf dem Ablagebrett. Danach sicherst du die Punkte oder wirfst mit den übrigen weiter. Wertet ein Wurf gar nicht, ist der Zug verloren. Sind alle sechs beiseitegelegt, wirfst du wieder mit allen.</p>
 <table><tr><td>Einzelne 1 / 5<td>100 / 50<tr><td>Drei Einsen<td>1000<tr><td>Drei Gleiche<td>Augenzahl × 100<tr><td>Jeder weitere Gleiche<td>verdoppelt<tr><td>1–5 / 2–6 / 1–6<td>500 / 750 / 1500</table></details>
+<p style="text-align:center;font-size:13px;opacity:.75">Musik und Klänge erstellt mit ElevenLabs (elevenlabs.io)</p>
 </main><script>
 const $=id=>document.getElementById(id), el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 // n: Name, w: Gewichte für 1..6, k: Dateiname in dice/, c: Farbe ohne 3D, m: Material [Rauheit, Metall], t: Beschreibung
@@ -158,48 +159,33 @@ function card(t,tag="div"){const d=DICE[t],sum=d.w.reduce((a,b)=>a+b);
   return el(tag,{className:"card"+(tag=="div"?" panel":"")},img(t),el("b",{textContent:d.n}),el("small",{textContent:d.t}),
     el("span",{className:"odds"},...d.w.map((x,i)=>{const e=el("span",{textContent:`${i+1}: ${Math.round(x/sum*100)}%`});e.style.setProperty("--h",x/sum*52+"px");return e})))}
 
-// --- Klang: alles im Browser erzeugt, eigene Musik ohne Dateien ---
-let ac=null,music,sfx,plucks={},nextBar=0,tune=[];
+// --- Klang: Dateien in klang/, nur die Siegesfanfare entsteht im Browser ---
+let ac=null,music,sfx,plucks={},sounds={};
 const vol=id=>+$(id).value;
 function setupAudio(ctx){
-  ac=ctx;plucks={};tune=[];nextBar=ac.currentTime+.3;
+  ac=ctx;plucks={};sounds={};
   const out=ac.createDynamicsCompressor(),len=ac.sampleRate*1.6,ir=ac.createBuffer(2,len,ac.sampleRate),rev=ac.createConvolver(),wet=ac.createGain();
   for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**3}
-  rev.buffer=ir;wet.gain.value=.22;out.connect(ac.destination);rev.connect(wet).connect(out);
+  rev.buffer=ir;wet.gain.value=.12;out.connect(ac.destination);rev.connect(wet).connect(out);
   music=ac.createGain();sfx=ac.createGain();setVol();
-  for(const g of [music,sfx]){g.connect(out);g.connect(rev)}
+  music.connect(out);sfx.connect(out);sfx.connect(rev);
+  // Fehlt eine Datei (auch immer bei file://), bleibt nur dieser Klang stumm.
+  return Promise.all(["musik","becher","aufprall1","aufprall2","aufprall3","muenzen","fehlwurf"].map(async n=>{try{
+    const q=await fetch(`klang/${n}.mp3`);if(!q.ok)return;const b=sounds[n]=await ctx.decodeAudioData(await q.arrayBuffer());
+    if(n=="musik"){const m=ctx.createBufferSource();m.buffer=b;m.loop=true;m.connect(music);m.start()}}catch{}}));
 }
 function setVol(){$("mute").textContent=vol("volM")?"Musik ausschalten":"Musik einschalten";if(ac){music.gain.value=vol("volM")*.7;sfx.gain.value=vol("volS")}}
 function play(buf,to,t,g,rate=1){const s=ac.createBufferSource(),v=ac.createGain();s.buffer=buf;s.playbackRate.value=rate;v.gain.value=g;s.connect(v).connect(to);s.start(Math.max(t,ac.currentTime))}
-function pluck(m,t,g,to=music){ // Laute: gezupfte Saite nach Karplus-Strong
+function pluck(m,t,g,to=sfx){ // Laute: gezupfte Saite nach Karplus-Strong
   if(!plucks[m]){const sr=ac.sampleRate,f=440*2**((m-69)/12),N=Math.round(sr/f-.5),b=ac.createBuffer(1,sr*1.8,sr),d=b.getChannelData(0);
     let q=0;for(let i=0;i<N;i++)d[i]=q=q*.45+(Math.random()*2-1)*.55;
     for(let i=N;i<d.length;i++)d[i]=(d[i-N]+d[Math.max(0,i-N-1)])*.4985;
     for(let i=0;i<d.length;i++)d[i]*=Math.min(1,(d.length-i)/(sr*.3));
     plucks[m]={b,rate:f*(N+.5)/sr}} // gleicht die ganzzahlige Saitenlänge aus
   play(plucks[m].b,to,t,g,plucks[m].rate)}
-function hit(f,dur,t,g,to=sfx,noise=.6){ // Holz: kurzer Ton mit Rauschanteil
-  const sr=ac.sampleRate,n=Math.ceil(sr*dur),b=ac.createBuffer(1,n,sr),d=b.getChannelData(0);
-  for(let i=0;i<n;i++){const x=i/sr,e=Math.exp(-6*i/n);d[i]=e*((1-noise)*Math.sin(6.283*f*x)+noise*(Math.random()*2-1)*Math.exp(-14*i/n)+.25*Math.sin(6.283*f*2.63*x)*e)}
-  play(b,to,t,g)}
-const deg=d=>62+12*Math.floor(d/7)+[0,2,3,5,7,9,10][(d%7+7)%7]; // d-Dorisch
-function phrase(end){ // vier Takte im 6/8-Takt
-  const roots=[[0,-1,0,-3],[0,2,-1,-3],[2,-1,0,-3]][Math.floor(Math.random()*3)];let d=4;
-  return roots.map((root,b)=>{const rh=b==3?[1,0,0,1,0,0]:[[1,0,1,1,0,1],[1,0,0,1,0,1],[1,1,1,1,0,0],[1,0,1,1,1,1]][Math.floor(Math.random()*4)];
-    return{root,notes:rh.map((on,i)=>{if(!on)return null;
-      if(i%3==0){const ch=[root,root+2,root+4,root+7].filter(x=>x>=0&&x<=9);d=ch.reduce((a,x)=>Math.abs(x-d)+Math.random()*2<Math.abs(a-d)?x:a)}else d+=Math.random()<.5?-1:1;
-      d=Math.max(0,Math.min(9,d));if(b==3&&i==3)d=end;return d})}})}
-function bar(t){
-  if(!tune.length){const A=phrase(0),B=phrase(4);tune=[...A,...A,...B,...A]}
-  const {root,notes}=tune.shift(),e=.27;
-  notes.forEach((d,i)=>{if(d!==null)pluck(deg(d),t+i*e+Math.random()*.012,i%3?.32:.45)});
-  pluck(deg(root)-24,t,.5);pluck(deg(root+4)-24,t+3*e,.35);
-  hit(95,.22,t,.35,music,.15);hit(120,.14,t+3*e,.2,music,.2);
-  return e*6}
-const clack=(delay,g)=>{if(ac)hit(700+Math.random()*900,.07,ac.currentTime+delay,g);if(ac&&g>.3)hit(150,.09,ac.currentTime+delay,g*.6,sfx,.1)};
-function rattle(){for(let i=0;i<9;i++)clack(i*.036+Math.random()*.02,.14+Math.random()*.12)}
-function chime(notes,gap,g){if(ac)notes.forEach((m,i)=>pluck(m,ac.currentTime+i*gap,g,sfx))}
-function coins(){if(ac)for(let i=0;i<5;i++)hit(2600+Math.random()*1900,.16,ac.currentTime+i*.06+Math.random()*.02,.16,sfx,.08)}
+const sample=(n,delay,g,rate=1)=>{if(ac&&sounds[n])play(sounds[n],sfx,ac.currentTime+delay,g,rate)};
+const clack=(delay,g)=>sample("aufprall"+(1+Math.floor(Math.random()*3)),delay,g,.88+Math.random()*.3);
+const chime=(notes,gap,g)=>{if(ac)notes.forEach((m,i)=>pluck(m,ac.currentTime+i*gap,g))};
 for(const [id,std] of [["volM",.4],["volS",.7]]){let v=null;try{v=localStorage.getItem("schankwurf-"+id)}catch{}
   $(id).value=v??std;$(id).oninput=()=>{setVol();try{localStorage.setItem("schankwurf-"+id,$(id).value)}catch{}}}
 let lastM=vol("volM")||.4;setVol();
@@ -207,13 +193,12 @@ $("mute").onclick=()=>{const v=vol("volM");if(v)lastM=v;$("volM").value=v?0:last
 // Browser erlauben Ton erst nach einer Eingabe.
 for(const ev of ["pointerdown","keydown"])addEventListener(ev,()=>{if(!ac)setupAudio(new AudioContext());else if(ac.state=="suspended")ac.resume()});
 document.addEventListener("visibilitychange",()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
-setInterval(()=>{if(!ac||ac.state!="running"||!vol("volM"))return;if(nextBar<ac.currentTime)nextBar=ac.currentTime+.1;while(nextBar<ac.currentTime+1)nextBar+=bar(nextBar)},300);
 let heard=null;
 function hear(){ // Klang zu dem, was sich seit der letzten Anzeige geändert hat
   const n={phase:S.phase,rolls:S.rolls,sel:S.sel.join(),total:S.p.reduce((a,p)=>a+p.score,0)},o=heard;heard=n;if(!o)return;
   if(n.phase=="over"&&o.phase!="over")chime([62,66,69,74,78,81],.11,.6);
-  else if(n.total>o.total)coins();
-  else if(n.phase=="bust"&&(o.phase!="bust"||n.rolls!=o.rolls))chime([57,53,50],.16,.6);
+  else if(n.total>o.total)sample("muenzen",0,.6);
+  else if(n.phase=="bust"&&(o.phase!="bust"||n.rolls!=o.rolls))sample("fehlwurf",0,.55);
   else if(n.rolls==o.rolls&&n.phase=="pick"&&n.sel!=o.sel)clack(0,.35)}
 
 // --- Spielanzeige ---
@@ -232,7 +217,7 @@ const dieEls=[0,1,2,3,4,5].map(i=>{
 function drawInfo(){$("info").replaceChildren(card(S.p[S.turn].dice[info]))}
 function draw(){
   $("setup").hidden=true;$("game").hidden=false;
-  if(S.rolls!=seen){seen=S.rolls;if(seen)rattle();if(seen&&!calm&&window.view){clearTimeout(busy);busy=setTimeout(()=>{busy=0;draw()},1750)}}
+  if(S.rolls!=seen){seen=S.rolls;if(seen)sample("becher",0,.6);if(seen&&!calm&&window.view){clearTimeout(busy);busy=setTimeout(()=>{busy=0;draw()},1750)}}
   window.view?.update(S);
   const pick=S.phase=="pick",pts=pick?picked():0,p=S.p[S.turn];
   dieEls.forEach((b,i)=>{const v=S.faces[i],d=DICE[p.dice[i]];
