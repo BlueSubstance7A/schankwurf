@@ -17,7 +17,7 @@ img{display:block}.d{width:100%;border-radius:16%}
 #table{position:fixed;inset:0;background:#2a170d}
 #table canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 #table::after{content:"";position:absolute;inset:0;z-index:200;pointer-events:none;background:linear-gradient(#0e0704d0,#0e070400 24%,#0e070400 74%,#0e0704e0)}
-.die{position:absolute;border-radius:30%;translate:-50% -50%;font-size:0}
+.die{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;position:absolute;border-radius:30%;translate:-50% -50%;font-size:0}
 .flat{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;align-content:center}.flat .die{position:static;translate:none;font-size:64px;line-height:1.1;padding:4px 10px;background:#0006}.flat .die[aria-pressed=true]{outline:3px solid var(--gold)}.flat .die.kept{opacity:.45}
 header{position:fixed;z-index:30;left:32px;top:22px}
 h1{font-size:38px;font-weight:600;text-shadow:0 2px 14px #000a;transform-origin:0 0}
@@ -122,7 +122,7 @@ body:not(.play) #tat,body:not(.play) #game{display:none}
 </section>
 <section id="game" hidden><div id="players"></div><details id="buch"><summary>Verlauf</summary><ol id="log" tabindex="0" aria-label="Verlauf der Züge"></ol></details></section>
 <div id="tat"><div id="msg" role="status" aria-live="polite"></div><div id="zug"></div>
- <div class="taten"><button id="bBadge" class="knopf">Brosche einsetzen</button><button id="bBank" class="knopf">Punkte sichern</button><button id="bSkip" class="knopf">Getrennten Spieler überspringen</button><button id="bRoll" class="knopf main"></button><button id="bNext" class="knopf main">Weiter</button><button id="bAgain" class="knopf main">Revanche</button></div></div>
+ <div class="taten"><button id="bBadge" class="knopf">Brosche einsetzen</button><button id="bBank" class="knopf">Punkte sichern</button><button id="bSkip" class="knopf">Getrennten Spieler überspringen</button><button id="bRoll" class="knopf main"></button><button id="bNext" class="knopf main">Weiter</button><button id="bLobby" class="knopf"></button><button id="bAgain" class="knopf main">Revanche</button></div></div>
 <div id="info" role="tooltip" hidden></div>
 <dialog id="regeln" aria-labelledby="regelTitel"><div>
  <h2 id="regelTitel">So wird gepunktet</h2>
@@ -200,6 +200,7 @@ function win(){const p=S.p[S.turn];if(p.score<S.target)return false;S.phase="ove
 function act(who,a,i){ // einzige Stelle, die Regeln durchsetzt; online läuft sie nur beim Gastgeber
   if(!S)return;
   if(a=="again"){if(S.phase=="over")newGame(S.p,S.target,S.badges);return}
+  if(a=="lobby"){if(S.phase=="over")S=null;return} // zurück zur Auswahl von Brosche und Würfeln
   if(who!=S.turn||S.phase=="over")return;
   const p=S.p[who],pts=S.phase=="pick"?picked():0;
   if(a=="sel"&&S.phase=="pick"&&S.kept[i]===false)S.sel[i]=!S.sel[i];
@@ -267,7 +268,7 @@ function hear(){ // Klang zu dem, was sich seit der letzten Anzeige geändert ha
   else if(n.rolls==o.rolls&&n.phase=="pick"&&n.sel!=o.sel)clack(0,.35)}
 
 // --- Spielanzeige ---
-let seen=0,busy=0,weg=0;
+let seen=0,busy=0,weg=0,tippFinger=false;
 const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
 function send(a,i){
   if(busy)return;
@@ -276,12 +277,16 @@ function send(a,i){
 }
 const mine=()=>me===null||me===S.turn;
 const dieEls=[0,1,2,3,4,5].map(i=>{
-  const show=()=>tipp(i);
-  const b=el("button",{className:"die",onclick:()=>{if(!S){slot=i;drawSetup();return}show();if(mine()&&S.phase=="pick"&&!S.kept[i])send("sel",i)},onpointerenter:show,onfocus:show,onblur:()=>$("info").hidden=true,
-    onpointerleave:e=>{clearTimeout(weg);weg=setTimeout(()=>$("info").hidden=true,e.pointerType=="mouse"?0:2500)}}); // am Handy bleibt die Beschreibung kurz stehen
+  // Beschreibung erst nach längerem Zeigen, am Handy durch Gedrückthalten
+  let lang=false;const warte=ms=>{clearTimeout(weg);weg=setTimeout(()=>{lang=true;tipp(i)},ms)};
+  const b=el("button",{className:"die",onclick:()=>{const nur=lang&&!$("info").hidden&&tippFinger;clearTimeout(weg);if(nur){weg=setTimeout(()=>$("info").hidden=true,2500);return}
+      if(!S){slot=i;drawSetup();return}$("info").hidden=true;if(mine()&&S.phase=="pick"&&!S.kept[i])send("sel",i)},
+    onpointerenter:e=>{lang=false;tippFinger=e.pointerType!="mouse";$("info").hidden=true;warte(tippFinger?500:2000)},oncontextmenu:e=>e.preventDefault(),
+    onfocus:()=>{if(b.matches(":focus-visible"))warte(2000)},onblur:()=>{clearTimeout(weg);$("info").hidden=true},
+    onpointerleave:()=>{clearTimeout(weg);if(tippFinger&&lang)weg=setTimeout(()=>$("info").hidden=true,2500);else $("info").hidden=true}});
   $("table").append(b);return b});
 function tipp(i){ // Beschreibung direkt am Würfel
-  if(!S||busy)return;clearTimeout(weg);const t=$("info"),q=dieEls[i].getBoundingClientRect();
+  if(!S||busy)return;const t=$("info"),q=dieEls[i].getBoundingClientRect();
   t.replaceChildren(card(S.p[S.turn].dice[i]));t.hidden=false;
   t.style.left=Math.min(innerWidth-155,Math.max(155,q.x+q.width/2))+"px";t.style.top=Math.max(t.offsetHeight+8,q.top-16)+"px"}
 function drawLog(){
@@ -314,10 +319,11 @@ function draw(){
   btn("bRoll",pick||S.phase=="start",mine()&&(!pick||pts));
   btn("bBank",pick,mine()&&pts);
   btn("bBadge",[1,2,3].includes(p.badge)&&S.phase!="over",mine()&&canBadge());
-  btn("bNext",S.phase=="bust",mine());btn("bAgain",S.phase=="over",true);
+  btn("bNext",S.phase=="bust",mine());btn("bAgain",S.phase=="over",true);btn("bLobby",S.phase=="over",true);
+  $("bLobby").textContent=S.badges?"Neue Brosche wählen":"Neue Würfel wählen";
   btn("bSkip",me===0&&p.off&&S.phase!="over",true);
 }
-for(const [id,a] of [["bRoll","roll"],["bBank","bank"],["bBadge","badge"],["bNext","next"],["bAgain","again"]])$(id).onclick=()=>send(a);
+for(const [id,a] of [["bRoll","roll"],["bBank","bank"],["bBadge","badge"],["bNext","next"],["bAgain","again"],["bLobby","lobby"]])$(id).onclick=()=>send(a);
 $("bSkip").onclick=()=>{if(S.p[S.turn].off){note("übersprungen",0);pass(S.p[S.turn].name+" wird übersprungen.");sync()}};
 
 // --- Vorbereitung ---
@@ -366,7 +372,11 @@ let conn=null,peer=null,seats=[],room="",token=""; // seats: nur beim Gastgeber,
 const net=t=>$("net").textContent=t, PRE="schankwurf-", rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x%32]).join("");
 const lock=b=>["host","join","zurueck"].forEach(i=>$(i).disabled=b);
 function fail(t){net(t);lock(false);me=null;drawSetup()}
+function auswahl(){ // Spiel zu Ende: alle wählen neu, der Raum bleibt offen
+  S=null;heard=null;clearTimeout(busy);busy=0;document.body.classList.remove("play");$("game").hidden=true;$("setup").hidden=false;$("info").hidden=true;window.view?.neu();
+  if(me===0){seats=seats.filter((s,i)=>!i||s.conn?.open);lobby()}else drawSetup()}
 function sync(){
+  if(!S)return auswahl();
   if(me===0){S.p.forEach((p,i)=>p.off=i>0&&!seats[i].conn?.open);seats.forEach((s,i)=>{if(s.conn?.open)s.conn.send({S,me:i})})}
   draw()}
 function lobby(){
@@ -410,9 +420,9 @@ $("join").onclick=()=>{
     c.on("open",()=>{me=1;net("Verbunden.");c.send({join:team[cur],token});drawSetup()});
     c.on("data",d=>{if(c!==conn)return;
       if(d?.err){err=d.err;c.close()}
-      if(d?.names){$("rule").value=d.badges?"1":"";drawSetup();net(`Am Tisch: ${d.names.join(", ")}. Der Gastgeber startet das Spiel.`)}
+      if(d?.names){if(S)auswahl();$("rule").value=d.badges?"1":"";drawSetup();net(`Am Tisch: ${d.names.join(", ")}. Der Gastgeber startet das Spiel.`)}
       if(d?.S){S=d.S;me=d.me;net("Verbunden.");draw()}});
-    c.on("close",()=>{if(c!==conn)return;S=null;document.body.classList.remove("play");$("game").hidden=true;$("setup").hidden=false;window.view?.neu();fail(err||"Verbindung getrennt. Mit demselben Raumcode kannst du wieder beitreten.")})});
+    c.on("close",()=>{if(c!==conn)return;auswahl();fail(err||"Verbindung getrennt. Mit demselben Raumcode kannst du wieder beitreten.")})});
 };
 addEventListener("pagehide",()=>peer?.destroy());
 const invite=()=>{const c=location.hash.slice(1);if(!/^[A-Z2-9]{6}$/.test(c)||S||peer)return;mode="online";titel(false);drawSetup();$("code").value=c;$("host").hidden=true;
@@ -424,7 +434,7 @@ drawSetup();invite();onhashchange=invite;
 import * as T from "three";
 import {RoundedBoxGeometry} from "rounded";
 import * as C from "cannon";
-const box=$("table"),V=(x,y,z)=>new T.Vector3(x,y,z),UP=V(0,1,0),SIZE=1.05;
+const box=$("table"),V=(x,y,z)=>new T.Vector3(x,y,z),UP=V(0,1,0),SIZE=innerWidth<900?1.05:.8;
 const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.autoClear=false;
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
 // Der Raum liegt immer hinter dem Tisch: eigene Szene, klein und unscharf gerendert. 1 Einheit = etwa 4 cm.
@@ -512,23 +522,23 @@ scene.add(new T.HemisphereLight("#ffe9d0","#3d2a1c",1.05));
 const lampe=new T.SpotLight("#ffd9a8",1100,60,.62,.8,1.9);lampe.position.set(-6,17,-8);lampe.target.position.set(.3,0,.2);lampe.castShadow=true;
 lampe.shadow.mapSize.set(2048,2048);lampe.shadow.radius=6;lampe.shadow.bias=-.0004;lampe.shadow.camera.near=8;lampe.shadow.camera.far=40;scene.add(lampe,lampe.target);
 const front=new T.DirectionalLight("#ffe6c8",1.05);front.position.set(3,7,12);scene.add(front);
-const legeplatz=([reihe,platz],reihen)=>V(5.7-platz*1.05,0,-2.5+reihe*(reihen>4?1.25:1.55)); // rechts neben der Wurffläche
+const legeplatz=([reihe,platz],reihen)=>V(5.7-platz*SIZE,0,-2.5+reihe*(reihen>4?1.2:1.48)*SIZE); // rechts neben der Wurffläche
 // Lederbecher, Kerze, Krug, Münzen
-const cup=new T.Group();cup.position.set(-4.75,0,-2.3);cup.scale.setScalar(1.1);scene.add(cup);
+const BECHER=innerWidth<900?1.4:1.6,cup=new T.Group();cup.position.set(-4.75,0,-2.3);cup.scale.setScalar(BECHER);scene.add(cup);
 lathe([[0,0],[.72,0],[.76,.1],[.86,1.55],[.92,1.62],[.84,1.64],[.77,1.55],[.68,.15],[0,.14]],std("#6b3a20",.7,0,{side:T.DoubleSide}),0,0,0,cup);
 for(const y of [.35,1.3]){const r=add(new T.TorusGeometry(.79+y*.045,.035,8,40),messing,0,y,0,cup);r.rotation.x=Math.PI/2}
-kerze(1.5,0,-4.35,1,scene).children.forEach(m=>m.castShadow=false);krug(9.4,0,1.2,1.15,zinn,scene);krug(-8.900,0,-2.900,1.25,ton,scene);
+kerze(1.5,0,-4.35,1,scene).children.forEach(m=>m.castShadow=false);krug(9.4,0,1.2,1.15,zinn,scene);krug(-9.3,0,-2.9,1.25,ton,scene);
 const glow=new T.PointLight("#ff9a3c",16,14,1.7);glow.position.set(1.5,2.6,-3.900);scene.add(glow);
 for(const [x,z,y] of [[-4.9,2.3,0],[-4.5,2.6,0],[-4.75,2.4,.07]])add(new T.CylinderGeometry(.24,.24,.06,28),messing,x,y+.03,z);
 // Würfel
-const geo=new RoundedBoxGeometry(SIZE,SIZE,SIZE,5,.17),SIDES=[2,5,1,6,3,4],cache={};
+const geo=new RoundedBoxGeometry(SIZE,SIZE,SIZE,5,SIZE*.16),SIDES=[2,5,1,6,3,4],cache={};
 const N={2:V(1,0,0),5:V(-1,0,0),1:V(0,1,0),6:V(0,-1,0),3:V(0,0,1),4:V(0,0,-1)};
 // Fehlt eine Textur (auch immer bei file://), wäre der Würfel ohne Augen: dann zurück zu den flachen Knöpfen.
 function flat(){if(!window.view)return;window.view=null;R.setAnimationLoop(null);R.domElement.remove();box.classList.add("flat");dieEls.forEach(b=>b.style.width=b.style.height="");if(S)draw()}
 const loader=new T.TextureLoader(),load=u=>{const t=loader.load(u,undefined,undefined,flat);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t};
 const skin=t=>cache[t]??=SIDES.map(v=>{const map=load(face(t,v));return new T.MeshPhysicalMaterial({map,bumpMap:map,bumpScale:1.5,roughness:DICE[t].m[0],metalness:DICE[t].m[1],clearcoat:.06,clearcoatRoughness:.5})});
 const D=[0,1,2,3,4,5].map(()=>{const m=add(geo,skin(0),0,SIZE/2,0);
-  const ring=add(new T.TorusGeometry(.86,.045,10,48),new T.MeshBasicMaterial({color:"#ffcf5a"}),0,.05,0);ring.rotation.x=Math.PI/2;ring.castShadow=false;ring.visible=false;
+  const ring=add(new T.TorusGeometry(SIZE*.82,.04,10,48),new T.MeshBasicMaterial({color:"#ffcf5a"}),0,.05,0);ring.rotation.x=Math.PI/2;ring.castShadow=false;ring.visible=false;
   return{m,ring,p:V(0,0,0),q:new T.Quaternion(),s:1,key:""}});
 const quat=(v,yaw)=>new T.Quaternion().setFromAxisAngle(UP,yaw).multiply(new T.Quaternion().setFromUnitVectors(N[v],UP));
 let rolls=0,cupAt=-1e9;
@@ -544,7 +554,7 @@ function simulate(n){
   const h=SIZE/2,R=x=>(Math.random()-.5)*x,hits=[];
   const B=Array.from({length:n},(_,i)=>{
     const b=new C.Body({mass:1,material:mat,shape:new C.Box(new C.Vec3(h,h,h)),sleepSpeedLimit:.25,sleepTimeLimit:.12,angularDamping:.12,linearDamping:.05});
-    const row=i>>1,side=n%2&&i==n-1?0:i%2?.93:-.93;b.at=row*25;b.F=[];b.last=-9; // zu zweit nebeneinander aus dem Becher
+    const row=i>>1,side=n%2&&i==n-1?0:(i%2?.89:-.89)*SIZE;b.at=row*25;b.F=[];b.last=-9; // zu zweit nebeneinander aus dem Becher
     b.position.set(MOUTH.x-OUT.z*side,MOUTH.y,MOUTH.z+OUT.x*side);b.quaternion.setFromEuler(R(6),R(6),R(6));
     const v=9-row*1.2+R(2.5),q=side*2.8+R(5);b.velocity.set(OUT.x*v-OUT.z*q,R(2),OUT.z*v+OUT.x*q);b.angularVelocity.set(OUT.z*9+R(12),R(12),-OUT.x*9+R(12));
     b.addEventListener("collide",e=>{const g=Math.abs(e.contact.getImpactVelocityAlongNormal());if(g>1.5&&k-b.last>7){b.last=k;hits.push([k/HZ,Math.min(.75,g/13)])}});
@@ -556,14 +566,14 @@ function simulate(n){
     w.step(1/HZ);if(B.some(b=>b.velocity.length()>22))return} // sonst schnellt einer unnatürlich weg
   // Nur Würfe, bei denen alle flach, frei und im sichtbaren Bereich liegen
   const ok=B.every((b,i)=>{const e=E.makeRotationFromQuaternion(b.F.at(-1)[1]).elements,q=b.position;
-    return b.sleepState==2&&Math.max(Math.abs(e[1]),Math.abs(e[5]),Math.abs(e[9]))>.999&&Math.abs(q.y-h)<.04&&q.z>-1.95&&q.x>-3.8&&Math.hypot(q.x+4.75,q.z+2.3)>2
-      &&B.every((c,j)=>j<=i||Math.hypot(c.position.x-q.x,c.position.z-q.z)>1.12)});
+    return b.sleepState==2&&Math.max(Math.abs(e[1]),Math.abs(e[5]),Math.abs(e[9]))>.999&&Math.abs(q.y-h)<.04&&q.z>-1.95&&q.x>-3.8&&Math.hypot(q.x+4.75,q.z+2.3)>.92*BECHER+.72*SIZE
+      &&B.every((c,j)=>j<=i||Math.hypot(c.position.x-q.x,c.position.z-q.z)>1.07*SIZE)});
   return ok&&{B,hits,ms:k/HZ*1000}}
 let six=null; // der Wurf mit allen sechs braucht am meisten Versuche, darum im Voraus
 function prepare(){six=simulate(6);if(!six)setTimeout(prepare,40)}
 function throwDice(S,ids,now){
   let sim=ids.length==6&&six;if(sim){six=null;setTimeout(prepare,3500)}
-  for(let i=0;i<60&&!sim;i++)sim=simulate(ids.length);
+  for(let i=0;i<150&&!sim;i++)sim=simulate(ids.length);
   if(!sim)return 0; // sehr selten: dann werden die Würfel ohne Wurf hingelegt
   ids.forEach((i,n)=>{const d=D[i],F=sim.B[n].F,[p,qf]=F.at(-1),inv=qf.clone().invert(),up=UP.clone().applyQuaternion(inv);
     const axis=Object.values(N).reduce((a,b)=>b.dot(up)>a.dot(up)?b:a),fix=new T.Quaternion().setFromUnitVectors(N[S.faces[i]],axis);
@@ -577,7 +587,7 @@ function update(S){ // gibt zurück, wie viele Millisekunden der Wurf dauert
   if(rolled){D.forEach(d=>d.rest=null);if(D[0].key&&!calm)ms=throwDice(S,ids,now)}
   D.forEach((d,i)=>{
     const kept=S.kept[i],start=S.phase=="start",rest=!kept&&!start&&d.rest,thrown=ms&&!kept;d.m.material=skin(S.p[S.turn].dice[i]);
-    const s=kept?.85:1,p=kept?legeplatz(S.at[i],S.rows):start?V(-3.95+i*1.2,0,.5):rest?rest.p.clone():V(-2.6+i%3*2,0,-.75+Math.floor(i/3)*2);
+    const s=kept?.85:1,p=kept?legeplatz(S.at[i],S.rows):start?V(-.95+(i-2.5)*1.15*SIZE,0,.5):rest?rest.p.clone():V(-2.6+i%3*2,0,-.75+Math.floor(i/3)*2);
     if(S.sel[i]&&!kept)p.y=.16;
     const q=rest&&rest.v==S.faces[i]?rest.q:quat(S.faces[i],kept?Math.sin(i*2.6)*.13:0),key=[...p,...q,s].map(x=>x.toFixed(3)).join();
     d.ring.visible=S.sel[i]&&!kept;d.ring.position.set(p.x,.06,p.z);
@@ -585,7 +595,7 @@ function update(S){ // gibt zurück, wie viele Millisekunden der Wurf dauert
     const first=!d.key;d.key=key;if(!thrown)d.film=null;
     d.m.visible=true;Object.assign(d,{p0:d.m.position.clone().setY(d.y||0),q0:d.m.quaternion.clone(),s0:d.s,p,q,s1:s,t0:now,T:first||calm?1:380})});
   return ms}
-const E=new T.Matrix4(),UPCUP=V(-4.75,1.5,-2.3);
+const E=new T.Matrix4(),UPCUP=V(-4.75,2.6,-2.3);
 function lift(q){const e=E.makeRotationFromQuaternion(q).elements;return Math.min((Math.abs(e[1])+Math.abs(e[5])+Math.abs(e[9]))*SIZE/2,SIZE*.79)}
 function pose(d,now){
   const t=now-d.t0;
@@ -608,15 +618,15 @@ const TILT=UP.clone().cross(OUT);
 function poseCup(t){ // schütteln, kippen, zurückstellen
   const f=(a,b)=>{const x=Math.min(1,Math.max(0,(t-a)/(b-a)));return x*x*(3-2*x)},on=t>=0&&t<1500,up=on?f(120,300)-f(1050,1400):0,k=on?f(520,POUR)-f(900,1250):0;
   const j=on&&t>GATHER&&t<540?Math.sin(t*.075):0;
-  cup.position.set(-4.75-OUT.x*k*.7+j*.13,up*.8,-2.3-OUT.z*k*.7);cup.quaternion.setFromAxisAngle(TILT,k*1.45+j*.1)}
+  cup.position.set(-4.75-OUT.x*k*1.15+j*.13,up*1.55,-2.3-OUT.z*k*1.15);cup.quaternion.setFromAxisAngle(TILT,k*1.45+j*.1)}
 // --- Kamera: Sitzplatz am Tisch. e = Blickwinkel auf die Würfel; Abstand und Neigung ergeben sich aus dem freien Platz. ---
-const RAND=[V(-5.8,0,2.6),V(6.15,0,2.6),V(-5.9,1.8,-2.6),V(6.15,.9,-2.7)],sicht=[0,0,0,0,0];let ziel=null,mx=0,my=0;
+const RAND=[V(-5.9,0,2.6),V(6.15,0,2.6),V(-6.15,2.4,-2.6),V(6.15,.9,-2.7)],sicht=[0,0,0,0,0];let ziel=null,mx=0,my=0;
 function stell([y,z,neig,fov,ox],w,h){cam.position.set(mx*.55,y+my*.3,z);cam.rotation.set(-neig,mx*.02,0);cam.fov=fov;cam.aspect=w/h;cam.setViewOffset(w,h,ox,0,w,h);cam.updateMatrixWorld()}
 function platz(w,h){ // freier Bereich für die Wurffläche, in Pixel vom Rand
   const hoch=w<900,r=id=>$(id).getBoundingClientRect(),c=document.body.classList;
   if(c.contains("titel"))return{e:hoch?.5:.4,fov:hoch?56:46,l:hoch?0:w*.24,r:0,o:h*.35,u:h*(hoch?.2:.1)};
-  if(!S)return hoch?{e:.72,fov:50,l:0,r:0,o:60,u:h-r("setup").top+6}:{d:15,e:.6,fov:46,l:0,r:w-r("setup").left-40,o:70,u:h*.16};
-  return{d:hoch?0:15.5,e:hoch?.9:.68,fov:hoch?56:46,l:0,r:0,o:hoch?r("game").bottom+10:80,u:hoch?S.badges?250:186:172}}
+  if(!S)return hoch?{e:.86,fov:50,l:0,r:0,o:60,u:h-r("setup").top+6}:{d:15,e:.72,fov:46,l:0,r:w-r("setup").left-40,o:70,u:h*.16};
+  return{d:hoch?0:15.5,e:hoch?1.04:.82,fov:hoch?56:46,l:0,r:0,o:hoch?r("game").bottom+10:80,u:hoch?S.badges?250:186:172}}
 function einrichten(){
   const w=box.clientWidth,h=box.clientHeight;if(!w)return;const p=platz(w,h),f=p.fov*Math.PI/180,th=Math.tan(f/2),x=mx,y=my;mx=my=0;
   for(let d=p.d||9.5;d<70;d+=.25){const y=d*Math.sin(p.e),z=d*Math.cos(p.e);
