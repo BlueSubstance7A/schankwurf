@@ -18,6 +18,8 @@ img{display:block}.d{width:100%;border-radius:16%}
 #table canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 #table::after{content:"";position:absolute;inset:0;z-index:200;pointer-events:none;background:linear-gradient(#0e0704d0,#0e070400 24%,#0e070400 74%,#0e0704e0)}
 .die{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;position:absolute;border-radius:30%;translate:-50% -50%;font-size:0}
+/* D12: Seitenzahlen lenken ab, darum steht die gültige Zahl unter dem Würfel */
+.zahlen:not(.flat) .die::after{content:attr(data-v);position:absolute;left:50%;top:100%;translate:-50% -9px;min-width:26px;padding:3px 5px 2px;border-radius:9px;background:#1a0b05e0;color:#ffe2a0;font:800 18px/1 Alegreya,Georgia,serif;font-variant-numeric:lining-nums;text-align:center;pointer-events:none}
 .flat{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;align-content:center}.flat .die{position:static;translate:none;font-size:64px;line-height:1.1;padding:4px 10px;background:#0006}.flat .die[aria-pressed=true]{outline:3px solid var(--gold)}.flat .die.kept{opacity:.45}
 header{position:fixed;z-index:30;left:32px;top:22px}
 h1{font-size:38px;font-weight:600;text-shadow:0 2px 14px #000a;transform-origin:0 0}
@@ -55,6 +57,7 @@ body:not(.titel) #wahl{display:none}
 #badges{display:grid;grid-template-columns:repeat(6,1fr);gap:11px}#shelf{display:grid;grid-template-columns:repeat(8,1fr);gap:9px}
 #badges .b{width:100%}#badges button,#shelf button{transition:translate .15s}#badges button:hover,#shelf button:hover{translate:0 -3px}
 #badges button[aria-pressed=true]{border-radius:50%;box-shadow:0 0 0 2px var(--nacht),0 0 0 4px var(--gold)}#shelf button[aria-pressed=true] .d{box-shadow:0 0 0 2px var(--nacht),0 0 0 4px var(--gold)}
+#d12text p{color:var(--matt);font-size:19px}
 #badgeHint{margin-top:12px;min-height:3.9em;font-size:18px;color:var(--matt)}#badgeHint b{color:var(--bein);font-size:20px;display:block}
 #pick{margin-top:14px;min-height:150px}
 .card h3{font-size:20px;font-weight:700}.card p{font-size:18px;color:var(--matt);line-height:1.25}.card .d{display:none}
@@ -113,10 +116,11 @@ body:not(.play) #tat,body:not(.play) #game{display:none}
   <div id="tabs"></div>
   <input id="name" maxlength="20" autocomplete="off" aria-label="Name" placeholder="Dein Name">
   <div id="badgeBox"><h2>Brosche</h2><div id="badges"></div><p id="badgeHint"></p></div>
+  <div id="d12text" hidden><h2>Sechs zwölfseitige Würfel</h2><p>Alle Würfel sind gleich und ehrlich, Broschen gibt es in diesem Testmodus nicht. Einzeln zählen 1 und 12 je 100 Punkte, 5 und 10 je 50. Die übrigen Kombinationen findest du unter «Regeln».</p></div>
   <h2 id="platz"></h2><div id="shelf"></div><div id="pick"></div>
  </div>
  <div id="fuss"><label>Ziel <select id="target"><option value="2000">2000 Punkte<option value="4000" selected>4000 Punkte<option value="8000">8000 Punkte</select></label>
-  <label>Modus <select id="rule"><option value="1">Mit Broschen<option value="">Ohne Broschen</select></label>
+  <label>Modus <select id="rule"><option value="1">Mit Broschen<option value="">Ohne Broschen<option value="d12">D12 (Test)</select></label>
   <button id="host" class="knopf main">Raum eröffnen</button><input id="code" aria-label="Raumcode" placeholder="Raumcode" maxlength="6"><button id="join" class="knopf">Beitreten</button>
   <p id="why" role="status"></p><button id="start" class="knopf main">Spiel starten</button></div>
 </section>
@@ -150,35 +154,40 @@ const BADGES=[["Keine Brosche","Du spielst ohne Sonderfähigkeit."],["Müllerrad
 const LOCK=6,MAX=6;
 
 // --- Regeln ---
-function score(f){ // Punkte, wenn JEDER Würfel wertet, sonst 0
-  const n=[0,0,0,0,0,0,0]; f.forEach(x=>n[x]++);
+// D12: Vier von zwölf Zahlen werten einzeln, also gleich viele wie beim D6 (zwei von sechs). Strassen: fünf oder sechs in Folge.
+const STRASSEN12=[...[1,2,3,4,5,6,7].map(a=>[a,a+5,1500]),...[1,2,3,4,5,6,7,8].map(a=>[a,a+4,750])];
+const einzeln=(v,z)=>z?{1:100,12:100,5:50,10:50}[v]||0:{1:100,5:50}[v]||0;
+function score(f,z){ // Punkte, wenn JEDER Würfel wertet, sonst 0. z: zwölfseitige Würfel
+  const n=Array(13).fill(0); f.forEach(x=>n[x]++);
   let best=0;
-  for(const [a,b,p] of [[1,6,1500],[1,5,500],[2,6,750]]){
+  for(const [a,b,p] of z?STRASSEN12:[[1,6,1500],[1,5,500],[2,6,750]]){
     const r=[...f]; let ok=true;
     for(let v=a;v<=b;v++){const i=r.indexOf(v); if(i<0){ok=false;break} r.splice(i,1)}
-    if(ok&&(!r.length||score(r))) best=Math.max(best,p+score(r));
+    if(ok&&(!r.length||score(r,z))) best=Math.max(best,p+score(r,z));
   }
   let s=0;
-  for(let v=1;v<=6;v++){ if(!n[v])continue;
+  for(let v=1;v<=12;v++){ if(!n[v])continue;
     if(n[v]>2) s+=(v==1?1000:v*100)*2**(n[v]-3);
-    else if(v==1||v==5) s+=n[v]*(v==1?100:50);
+    else if(einzeln(v,z)) s+=n[v]*einzeln(v,z);
     else return best }
   return Math.max(best,s);
 }
-const canScore=f=>f.some(v=>v==1||v==5||f.filter(x=>x==v).length>2);
+const canScore=(f,z)=>f.some(v=>einzeln(v,z)||f.filter(x=>x==v).length>2);
 for(const [f,p] of [[[1],100],[[5,5],100],[[2,2],0],[[1,1,1],1000],[[4,4,4,4],800],[[1,2,3,4,5],500],[[1,2,3,4,5,5],550],[[2,3,4,5,6],750],[[1,2,3,4,5,6],1500],[[3,3,3,2],0],[[],0]])
   if(score(f)!==p) throw Error("Wertung falsch: "+f);
+for(const [f,p] of [[[12],100],[[5,10],100],[[6],0],[[12,12,12],1200],[[7,7,7,7],1400],[[3,4,5,6,7],750],[[7,8,9,10,11,12],1500],[[1,2,3,4,5,12],850],[[2,3,4,5],0]])
+  if(score(f,true)!==p) throw Error("D12-Wertung falsch: "+f);
 
 let S=null,me=null; // me: eigener Platz online, null = alle am selben Gerät
 const works=(s,p)=>!s.p.some((q,i)=>i!=p&&q.badge==LOCK);
 function rollDie(d){const w=DICE[d].w;let r=Math.random()*w.reduce((a,b)=>a+b);return w.findIndex(x=>(r-=x)<0)+1}
 const clean=l=>({name:String(l?.name||"Gast").slice(0,20),dice:Array.from({length:6},(_,i)=>DICE[l?.dice?.[i]]?+l.dice[i]:0),badge:BADGES[l?.badge]?+l.badge:0});
-function newGame(ls,target,badges){
-  S={p:ls.map(l=>({...clean(l),...(badges?{}:{badge:0}),score:0,used:false})),target,badges,log:[],turn:Math.floor(Math.random()*ls.length),rolls:0};
+function newGame(ls,target,badges,d12=false){
+  S={p:ls.map(l=>({...clean(l),...(badges?{}:{badge:0}),...(d12?{dice:[0,0,0,0,0,0]}:{}),score:0,used:false})),target,badges,d12,log:[],turn:Math.floor(Math.random()*ls.length),rolls:0};
   S.p.forEach((p,i)=>{if(p.badge==5&&works(S,i))p.score=300});
   newTurn(S.p[S.turn].name+" beginnt.");
 }
-function newTurn(msg){Object.assign(S,{phase:"start",acc:0,dbl:false,steps:[],saved:0,faces:Array(6).fill(1),kept:Array(6).fill(false),at:Array(6).fill(null),rows:0,sel:Array(6).fill(false),msg})}
+function newTurn(msg){Object.assign(S,{phase:"start",acc:0,dbl:false,steps:[],saved:0,faces:Array(6).fill(S.d12?12:1),kept:Array(6).fill(false),at:Array(6).fill(null),rows:0,sel:Array(6).fill(false),msg})}
 function pass(msg){S.turn=(S.turn+1)%S.p.length;newTurn(msg+" "+S.p[S.turn].name+" ist am Zug.")}
 // Verlauf: steps = beiseitegelegte Würfel [Sorte, Augen] je Wurf, log = beendete Züge, neuester zuerst
 function step(pts){S.steps.push({d:S.faces.flatMap((f,i)=>S.sel[i]?[[S.p[S.turn].dice[i],f]]:[]),pts});lay()}
@@ -188,18 +197,18 @@ function lay(){
   for(const g of v.length>4?[ids]:v.map(x=>ids.filter(i=>S.faces[i]==x))){g.forEach((i,n)=>S.at[i]=[S.rows+Math.floor(n/3),n%3]);S.rows+=Math.ceil(g.length/3)}}
 function note(end,total){S.log.unshift({who:S.turn,steps:S.steps,end,total});S.log.length=Math.min(S.log.length,40);S.steps=[]}
 const noteBust=()=>S.saved?note("Rabenfeder",S.saved):note("Fehlwurf",0);
-const picked=()=>score(S.faces.filter((_,i)=>S.sel[i]));
+const picked=()=>score(S.faces.filter((_,i)=>S.sel[i]),S.d12);
 function throwDice(){
   const p=S.p[S.turn]; S.sel.fill(false); S.rolls++;
-  S.faces=S.faces.map((f,i)=>S.kept[i]?f:rollDie(p.dice[i]));
-  if(canScore(S.faces.filter((_,i)=>!S.kept[i]))){S.phase="pick";S.msg="Wähle wertende Würfel.";return}
+  S.faces=S.faces.map((f,i)=>S.kept[i]?f:S.d12?1+Math.floor(Math.random()*12):rollDie(p.dice[i]));
+  if(canScore(S.faces.filter((_,i)=>!S.kept[i]),S.d12)){S.phase="pick";S.msg="Wähle wertende Würfel.";return}
   S.phase="bust"; S.msg="Fehlwurf! "+S.acc+" Zugpunkte verloren.";
   if(p.badge==4&&!p.used&&S.acc&&works(S,S.turn)){p.used=true;p.score+=S.acc;S.saved=S.acc;S.msg="Fehlwurf, aber die Rabenfeder rettet "+S.acc+" Punkte.";if(win())noteBust()}
 }
 function win(){const p=S.p[S.turn];if(p.score<S.target)return false;S.phase="over";S.msg=p.name+" gewinnt mit "+p.score+" Punkten!";return true}
 function act(who,a,i){ // einzige Stelle, die Regeln durchsetzt; online läuft sie nur beim Gastgeber
   if(!S)return;
-  if(a=="again"){if(S.phase=="over")newGame(S.p,S.target,S.badges);return}
+  if(a=="again"){if(S.phase=="over")newGame(S.p,S.target,S.badges,S.d12);return}
   if(a=="lobby"){if(S.phase=="over")S=null;return} // zurück zur Auswahl von Brosche und Würfeln
   if(who!=S.turn||S.phase=="over")return;
   const p=S.p[who],pts=S.phase=="pick"?picked():0;
@@ -221,6 +230,8 @@ function canBadge(){const p=S.p[S.turn];if(p.used||!works(S,S.turn))return false
 
 // --- Würfelbilder, für Menü und 3D ---
 const face=(t,v)=>`dice/${DICE[t].k}_${v}.webp`;
+const bild12=v=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M20 1.5 38.5 15 31.5 37h-23L1.5 15z" fill="#ead9b0" stroke="#8a6a3c" stroke-width="1.5" stroke-linejoin="round"/><text x="20" y="29" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="21" fill="#2e1808">${v}</text></svg>`);
+const augen=(t,v,z)=>{const m=img(t);m.src=z?bild12(v):face(t,v);m.alt=v;m.title=z?"D12":DICE[t].n;return m};
 const img=t=>el("img",{className:"d",src:face(t,1),alt:DICE[t].n});
 const badgeImg=b=>el("img",{className:"b",src:`broschen/${["","muellerrad","zwillingsmond","schmiedehammer","rabenfeder","reisesack","eisenriegel"][b]}.webp`,alt:""});
 function card(t){const d=DICE[t],sum=d.w.reduce((a,b)=>a+b),top=Math.max(...d.w);
@@ -228,9 +239,11 @@ function card(t){const d=DICE[t],sum=d.w.reduce((a,b)=>a+b),top=Math.max(...d.w)
     el("div",{className:"odds"},...d.w.map((x,i)=>{const e=el("span",{className:x==top&&x*6>sum?"hoch":""},el("i"),el("b",{textContent:Math.round(x/sum*100)+"%"}),String(i+1));e.style.setProperty("--h",x/sum*70+"px");return e})))}
 
 // --- Regeln als Overlay: Die Punkte kommen aus score(), damit Anzeige und Wertung nie auseinanderlaufen ---
-$("kombis").append(...[["Einzeln und Strassen",[[1],[5],[1,2,3,4,5],[2,3,4,5,6],[1,2,3,4,5,6]]],["Drei Gleiche",[1,2,3,4,5,6].map(v=>[v,v,v])],["Jeder weitere verdoppelt",[4,5,6].map(n=>Array(n).fill(2))]]
-  .map(([t,k])=>el("section",{},el("h3",{textContent:t}),el("ul",{},...k.map(c=>el("li",{},el("span",{},...c.map((v,i)=>{const m=img(0);m.src=face(0,v);m.alt=v;if(c[3]==c[0]&&i>2)m.className+=" mehr";return m})),el("b",{textContent:score(c)})))))));
-$("bRegeln").onclick=()=>$("regeln").showModal();$("regelnZu").onclick=()=>$("regeln").close();
+function regeln(z){
+  const gleiche=(z?[1,2,3,11,12]:[1,2,3,4,5,6]).map(v=>[v,v,v]);
+  $("kombis").replaceChildren(...[["Einzeln und Strassen",z?[[1],[12],[5],[10],[3,4,5,6,7],[1,2,3,4,5,6]]:[[1],[5],[1,2,3,4,5],[2,3,4,5,6],[1,2,3,4,5,6]]],[z?"Drei Gleiche: Zahl × 100":"Drei Gleiche",gleiche],["Jeder weitere verdoppelt",[4,5,6].map(n=>Array(n).fill(2))]]
+    .map(([t,k])=>el("section",{},el("h3",{textContent:t}),el("ul",{},...k.map(c=>el("li",{},el("span",{},...c.map((v,i)=>{const m=augen(0,v,z);if(c[3]==c[0]&&i>2)m.className+=" mehr";return m})),el("b",{textContent:score(c,z)})))))),...(z?[el("p",{textContent:"Strassen gehen mit beliebigen fünf oder sechs Zahlen in Folge."})]:[]))}
+$("bRegeln").onclick=()=>{regeln(S?S.d12:$("rule").value=="d12");$("regeln").showModal()};$("regelnZu").onclick=()=>$("regeln").close();
 $("regeln").onclick=e=>{if(e.target==$("regeln"))$("regeln").close()};
 
 // --- Klang: Dateien in klang/ ---
@@ -286,12 +299,12 @@ const dieEls=[0,1,2,3,4,5].map(i=>{
     onpointerleave:()=>{clearTimeout(weg);if(tippFinger&&lang)weg=setTimeout(()=>$("info").hidden=true,2500);else $("info").hidden=true}});
   $("table").append(b);return b});
 function tipp(i){ // Beschreibung direkt am Würfel
-  if(!S||busy)return;const t=$("info"),q=dieEls[i].getBoundingClientRect();
+  if(!S||busy||S.d12)return;const t=$("info"),q=dieEls[i].getBoundingClientRect();
   t.replaceChildren(card(S.p[S.turn].dice[i]));t.hidden=false;
   t.style.left=Math.min(innerWidth-155,Math.max(155,q.x+q.width/2))+"px";t.style.top=Math.max(t.offsetHeight+8,q.top-16)+"px"}
 function drawLog(){
   const row=(e,now)=>el("li",{className:now?"now":e.total?"":"bust"},el("b",{textContent:S.p[e.who].name}),el("em",{textContent:now?"laufend: "+S.acc:e.total?`${e.end}: +${e.total}`:e.end}),
-    el("div",{},...e.steps.map(x=>el("span",{className:"st"},...x.d.map(([t,v])=>{const m=img(t);m.src=face(t,v);m.alt=v;m.title=DICE[t].n;return m}),"+"+x.pts))));
+    el("div",{},...e.steps.map(x=>el("span",{className:"st"},...x.d.map(([t,v])=>augen(t,v,S.d12)),"+"+x.pts))));
   $("log").replaceChildren(...(S.phase=="over"?[]:[row({who:S.turn,steps:S.steps},true)]),...S.log.map(e=>row(e)))}
 function draw(){
   const c=document.body.classList;if(!c.contains("play")){c.add("play");c.remove("titel");$("buch").open=innerWidth>899;window.view?.neu()}
@@ -300,9 +313,10 @@ function draw(){
     const ms=window.view?.update(S);if(ms){clearTimeout(busy);busy=setTimeout(()=>{busy=0;draw()},ms)}}
   else window.view?.update(S);
   const pick=S.phase=="pick",pts=pick?picked():0,p=S.p[S.turn];
+  $("table").classList.toggle("zahlen",!!S.d12&&!busy&&S.phase!="start");
   dieEls.forEach((b,i)=>{const v=S.faces[i],d=DICE[p.dice[i]];
-    b.textContent="⚀⚁⚂⚃⚄⚅"[v-1];b.classList.toggle("kept",S.kept[i]);b.style.color=d.c;
-    b.setAttribute("aria-pressed",S.sel[i]);b.setAttribute("aria-label",`${d.n}: ${busy?"rollt":v}${S.kept[i]?", beiseitegelegt":""}`);
+    b.textContent=S.d12?v:"⚀⚁⚂⚃⚄⚅"[v-1];b.classList.toggle("kept",S.kept[i]);b.dataset.v=v;b.style.color=d.c;
+    b.setAttribute("aria-pressed",S.sel[i]);b.setAttribute("aria-label",`${S.d12?"D12":d.n}: ${busy?"rollt":v}${S.kept[i]?", beiseitegelegt":""}`);
     b.setAttribute("aria-disabled",!mine()||!pick||S.kept[i]);b.style.cursor=mine()&&pick&&!S.kept[i]?"pointer":"help"});
   if(busy)$("info").hidden=true;
   for(const b of $("tat").querySelectorAll("button"))b.disabled=true;
@@ -320,7 +334,7 @@ function draw(){
   btn("bBank",pick,mine()&&pts);
   btn("bBadge",[1,2,3].includes(p.badge)&&S.phase!="over",mine()&&canBadge());
   btn("bNext",S.phase=="bust",mine());btn("bAgain",S.phase=="over",true);btn("bLobby",S.phase=="over",true);
-  $("bLobby").textContent=S.badges?"Neue Brosche wählen":"Neue Würfel wählen";
+  $("bLobby").textContent=S.badges?"Neue Brosche wählen":"Zurück zur Auswahl";
   btn("bSkip",me===0&&p.off&&S.phase!="over",true);
 }
 for(const [id,a] of [["bRoll","roll"],["bBank","bank"],["bBadge","badge"],["bNext","next"],["bAgain","again"],["bLobby","lobby"]])$(id).onclick=()=>send(a);
@@ -331,9 +345,10 @@ let mode="local",cur=0,slot=0;
 const fresh=i=>({name:"Spieler "+(i+1),dice:Array(6).fill(0),badge:0}),team=[fresh(0),fresh(1)];
 $("badges").append(...BADGES.slice(1).map(([n,t],i)=>el("button",{title:n+": "+t,ariaLabel:n+": "+t,onclick:()=>{team[cur].badge=i+1;changed()}},badgeImg(i+1))));
 const players=()=>me===0?seats.map(s=>clean(s.l)):team;
-const missing=()=>$("rule").value?players().filter(l=>!l.badge).map(l=>l.name||"Spieler"):[];
+const mitBroschen=()=>$("rule").value=="1",istD12=()=>$("rule").value=="d12";
+const missing=()=>mitBroschen()?players().filter(l=>!l.badge).map(l=>l.name||"Spieler"):[];
 // Im Menü liegen die gewählten Würfel auf demselben Tisch.
-function stage(){if(!S)window.view?.update({p:[team[cur]],turn:0,rolls:0,phase:"start",faces:Array(6).fill(1),kept:Array(6).fill(false),sel:team[cur].dice.map((_,i)=>i==slot)})}
+function stage(){if(!S)window.view?.update({p:[team[cur]],turn:0,rolls:0,phase:"start",d12:istD12(),faces:Array(6).fill(istD12()?12:1),kept:Array(6).fill(false),sel:team[cur].dice.map((_,i)=>i==slot&&!istD12())})}
 function drawSetup(){
   if(S)return;
   const on=mode=="online",p=team[cur];
@@ -342,10 +357,11 @@ function drawSetup(){
     el("button",{textContent:"+ Spieler",disabled:team.length>=MAX,onclick:()=>{cur=team.push(fresh(team.length))-1;slot=0;drawSetup()}}),
     el("button",{textContent:"− Spieler",ariaLabel:"Diesen Spieler entfernen",disabled:team.length<3,onclick:()=>{team.splice(cur,1);cur=Math.min(cur,team.length-1);drawSetup()}}));
   if($("name").value!=p.name)$("name").value=p.name;
-  $("badgeBox").hidden=!$("rule").value;$("badgeHint").replaceChildren(...(p.badge?[el("b",{textContent:BADGES[p.badge][0]}),BADGES[p.badge][1]]:["Wähle eine Brosche. Sie gibt dir im Spiel einen Vorteil."]));
+  $("badgeBox").hidden=!mitBroschen();$("d12text").hidden=!istD12();for(const id of ["platz","shelf","pick"])$(id).hidden=istD12();$("badgeHint").replaceChildren(...(p.badge?[el("b",{textContent:BADGES[p.badge][0]}),BADGES[p.badge][1]]:["Wähle eine Brosche. Sie gibt dir im Spiel einen Vorteil."]));
   [...$("badges").children].forEach((c,i)=>c.setAttribute("aria-pressed",p.badge==i+1));
   $("platz").textContent=`Würfel ${slot+1} von 6`;$("pick").replaceChildren(card(p.dice[slot]));
-  dieEls.forEach((b,i)=>{const d=DICE[p.dice[i]];b.textContent="⚀";b.className="die";b.style.color=d.c;b.style.cursor="pointer";b.setAttribute("aria-pressed",i==slot);b.setAttribute("aria-disabled",false);b.setAttribute("aria-label",`Platz ${i+1}: ${d.n}`)});
+  $("table").classList.remove("zahlen");
+  dieEls.forEach((b,i)=>{const d=DICE[p.dice[i]];b.textContent=istD12()?12:"⚀";b.className="die";b.style.color=d.c;b.style.cursor="pointer";b.setAttribute("aria-pressed",i==slot&&!istD12());b.setAttribute("aria-disabled",istD12());b.setAttribute("aria-label",`Platz ${i+1}: ${istD12()?"D12":d.n}`)});
   stage();
   [...$("shelf").children].forEach((c,t)=>c.setAttribute("aria-pressed",p.dice[slot]==t));
   for(const id of ["host","code","join"])$(id).hidden=!on||me!==null;
@@ -365,7 +381,7 @@ $("start").onclick=()=>{
   if(mode=="online"&&(me!==0||seats.length<2))return;
   if(me===0)seats[0].l=team[cur];
   if(missing().length)return drawSetup();
-  newGame(players(),+$("target").value,!!$("rule").value);sync()};
+  newGame(players(),+$("target").value,mitBroschen(),istD12());sync()};
 
 // --- Online ---
 let conn=null,peer=null,seats=[],room="",token=""; // seats: nur beim Gastgeber, Platz 0 ist er selbst
@@ -383,7 +399,7 @@ function lobby(){
   if(S)return;
   seats[0].l=team[cur];const names=seats.map(s=>clean(s.l).name);
   net(`Raumcode: ${room} · Am Tisch (${names.length}/${MAX}): ${names.join(", ")}`);
-  seats.forEach(s=>{if(s.conn?.open)s.conn.send({names,badges:!!$("rule").value})});drawSetup()}
+  seats.forEach(s=>{if(s.conn?.open)s.conn.send({names,badges:mitBroschen(),d12:istD12()})});drawSetup()}
 function lib(){return window.Peer?Promise.resolve():new Promise((ok,no)=>document.head.append(el("script",{src:"https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",integrity:"sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR",crossOrigin:"anonymous",onload:ok,onerror:no})))}
 async function open(id,ready){
   lock(true);net("Verbinde …");peer?.destroy();
@@ -420,7 +436,7 @@ $("join").onclick=()=>{
     c.on("open",()=>{me=1;net("Verbunden.");c.send({join:team[cur],token});drawSetup()});
     c.on("data",d=>{if(c!==conn)return;
       if(d?.err){err=d.err;c.close()}
-      if(d?.names){if(S)auswahl();$("rule").value=d.badges?"1":"";drawSetup();net(`Am Tisch: ${d.names.join(", ")}. Der Gastgeber startet das Spiel.`)}
+      if(d?.names){if(S)auswahl();$("rule").value=d.d12?"d12":d.badges?"1":"";drawSetup();net(`Am Tisch: ${d.names.join(", ")}. Der Gastgeber startet das Spiel.`)}
       if(d?.S){S=d.S;me=d.me;net("Verbunden.");draw()}});
     c.on("close",()=>{if(c!==conn)return;auswahl();fail(err||"Verbindung getrennt. Mit demselben Raumcode kannst du wieder beitreten.")})});
 };
@@ -498,7 +514,7 @@ const FL=-18,WZ=-62,kasten=(w,h,d,mat,x,y,z,ry=0)=>{const m=add(new T.BoxGeometr
  for(const [x,y,z] of [[48,0,-52],[60,0,-50],[54,14,-51]]){const f=new T.Group();f.position.set(x,FL+y,z);raum.add(f);lathe([[0,0],[4.600,0],[5.600,4],[5.900,7],[5.600,10],[4.600,14],[0,14]],holz(3,1,"#a0714a"),0,0,0,f);for(const [h,r] of [[2,5.200],[12,5.200],[5,5.850],[9,5.850]]){const b=add(new T.TorusGeometry(r,.25,6,40),std("#3a342e",.5,.7),0,h,0,f);b.rotation.x=Math.PI/2}}
  // Radleuchter
  const rad=new T.Group();rad.position.set(16,26,-34);raum.add(rad);const ring=add(new T.TorusGeometry(9,.7,8,40),holz(4,.2,"#7a563c"),0,0,0,rad);ring.rotation.x=Math.PI/2;
- for(let i=0;i<6;i++)kerze(Math.cos(i)*9,.5,Math.sin(i)*9,1.500,rad);
+ for(let i=0;i<6;i++)kerze(Math.cos(i)*9,.5,Math.sin(i)*9,1.5,rad);
  raum.add(new T.HemisphereLight("#8f8792","#33210f",.9));
  var feuer=new T.PointLight("#ff9c58",3000,150,1.8);feuer.position.set(KX,FL+9,WZ+17);raum.add(feuer);
  for(const [x,y,z,i] of [[23,5,-37,900],[-50,5,-30,900],[16,24,-34,1500]]){const l=new T.PointLight("#ffab5c",i,90,1.8);l.position.set(x,y,z);raum.add(l)}
@@ -522,7 +538,8 @@ scene.add(new T.HemisphereLight("#ffe9d0","#3d2a1c",1.05));
 const lampe=new T.SpotLight("#ffd9a8",1100,60,.62,.8,1.9);lampe.position.set(-6,17,-8);lampe.target.position.set(.3,0,.2);lampe.castShadow=true;
 lampe.shadow.mapSize.set(2048,2048);lampe.shadow.radius=6;lampe.shadow.bias=-.0004;lampe.shadow.camera.near=8;lampe.shadow.camera.far=40;scene.add(lampe,lampe.target);
 const front=new T.DirectionalLight("#ffe6c8",1.05);front.position.set(3,7,12);scene.add(front);
-const legeplatz=([reihe,platz],reihen)=>V(5.7-platz*SIZE,0,-2.5+reihe*(reihen>4?1.2:1.48)*SIZE); // rechts neben der Wurffläche
+let zwoelf=false; // liegen gerade D12 auf dem Tisch?
+const legeplatz=([reihe,platz],reihen)=>V(5.7-platz*SIZE*(zwoelf?1.2:1),0,-2.5+reihe*(reihen>4?1.2:1.48)*SIZE); // rechts neben der Wurffläche
 // Lederbecher, Kerze, Krug, Münzen
 const BECHER=innerWidth<900?1.4:1.6,cup=new T.Group();cup.position.set(-4.75,0,-2.3);cup.scale.setScalar(BECHER);scene.add(cup);
 lathe([[0,0],[.72,0],[.76,.1],[.86,1.55],[.92,1.62],[.84,1.64],[.77,1.55],[.68,.15],[0,.14]],std("#6b3a20",.7,0,{side:T.DoubleSide}),0,0,0,cup);
@@ -540,7 +557,23 @@ const skin=t=>cache[t]??=SIDES.map(v=>{const map=load(face(t,v));return new T.Me
 const D=[0,1,2,3,4,5].map(()=>{const m=add(geo,skin(0),0,SIZE/2,0);
   const ring=add(new T.TorusGeometry(SIZE*.82,.04,10,48),new T.MeshBasicMaterial({color:"#ffcf5a"}),0,.05,0);ring.rotation.x=Math.PI/2;ring.castShadow=false;ring.visible=false;
   return{m,ring,p:V(0,0,0),q:new T.Quaternion(),s:1,key:""}});
-const quat=(v,yaw)=>new T.Quaternion().setFromAxisAngle(UP,yaw).multiply(new T.Quaternion().setFromUnitVectors(N[v],UP));
+// D12: Fläche f trägt die Zahl zahl(f), gegenüberliegende ergeben 13. n = Flächennormale, t = oben auf der Zahl.
+const geo12=new T.DodecahedronGeometry(SIZE*.7),ecken=[],F12={},flaechen=[],INNEN=SIZE*.7*.79465;
+{const p=geo12.attributes.position,uv=geo12.attributes.uv,ecke=v=>{let i=ecken.findIndex(e=>e.distanceTo(v)<.01);return i<0?ecken.push(v)-1:i},liste=[];
+ for(let f=0;f<12;f++){const ids=[...new Set(Array.from({length:9},(_,k)=>ecke(V().fromBufferAttribute(p,f*9+k))))],c=ids.reduce((a,i)=>a.add(ecken[i]),V(0,0,0)).multiplyScalar(.2),n=c.clone().normalize(),t=ecken[ids[0]].clone().sub(c).normalize();liste.push({ids,c,n,t,x:t.clone().cross(n)})}
+ let k=0;for(const a of liste)if(!a.zahl){a.zahl=++k;liste.find(b=>b.n.dot(a.n)<-.99).zahl=13-k}
+ liste.forEach((a,f)=>{F12[a.zahl]=a;const w=i=>{const d=ecken[i].clone().sub(a.c);return Math.atan2(d.dot(a.t),d.dot(a.x))};flaechen.push([...a.ids].sort((i,j)=>w(i)-w(j)));
+  const R5=ecken[a.ids[0]].distanceTo(a.c),z=a.zahl-1;for(let k=0;k<9;k++){const d=V().fromBufferAttribute(p,f*9+k).sub(a.c);uv.setXY(f*9+k,(z%4+.5+d.dot(a.x)/R5*.5)/4,1-(Math.floor(z/4)+.5-d.dot(a.t)/R5*.5)/3)}})}
+const blatt12=el("canvas",{width:1024,height:768}),bild=Object.assign(new T.CanvasTexture(blatt12),{colorSpace:T.SRGBColorSpace,anisotropy:8});
+function male(){const g=blatt12.getContext("2d");g.fillStyle="#ead9b0";g.fillRect(0,0,1024,768);
+  for(let i=0;i<5000;i++){g.fillStyle=Math.random()<.6?"#7a552214":"#fff6dc30";g.fillRect(Math.random()*1024,Math.random()*768,1+Math.random()*5,1+Math.random()*2)}
+  for(let z=0;z<12;z++){const x=z%4*256+128,y=Math.floor(z/4)*256+128;g.beginPath();for(let i=0;i<5;i++){const w=-Math.PI/2+i*Math.PI*.4;g.lineTo(x+Math.cos(w)*128,y+Math.sin(w)*128)}g.closePath();g.lineWidth=9;g.strokeStyle="#7d5a2c";g.stroke();
+    g.fillStyle="#2a1406";g.font=`800 ${z>8?128:146}px Alegreya,Georgia,serif`;g.fontVariantNumeric="lining-nums";g.textAlign="center";g.textBaseline="alphabetic";g.fillText(z+1,x,y+46);if(z==5||z==8)g.fillRect(x-30,y+58,60,9)}
+  bild.needsUpdate=true}
+male();document.fonts.load("800 118px Alegreya").then(male,()=>{});
+const mat12=new T.MeshPhysicalMaterial({map:bild,bumpMap:bild,bumpScale:1.2,roughness:.5,clearcoat:.08,clearcoatRoughness:.5});
+const lage=(n,t)=>new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(t.clone().cross(n),t,n)); // Lage einer Fläche im Raum
+const quat=(v,yaw)=>zwoelf?new T.Quaternion().setFromAxisAngle(UP,yaw).multiply(lage(UP,V(0,0,-1))).multiply(lage(F12[v].n,F12[v].t).invert()):new T.Quaternion().setFromAxisAngle(UP,yaw).multiply(new T.Quaternion().setFromUnitVectors(N[v],UP));
 let rolls=0,cupAt=-1e9;
 // Ein Wurf: Würfel fliegen in den Becher (bis GATHER), werden geschüttelt und ab POUR ausgeschüttet.
 const GATHER=280,POUR=640,OUT=V(1,0,.5).normalize(),MOUTH=V(-3.1,1.25,-1.3),HZ=120;
@@ -551,32 +584,37 @@ function simulate(n){
   w.addContactMaterial(new C.ContactMaterial(mat,mat,{friction:.01,restitution:.4})); // glatt untereinander, sonst lehnen sie aneinander
   const wall=(x,y,z,rx,ry)=>{const b=new C.Body({mass:0,shape:new C.Plane()});b.position.set(x,y,z);b.quaternion.setFromEuler(rx,ry,0);w.addBody(b)};
   wall(0,0,0,-Math.PI/2,0);wall(-4.5,0,0,0,Math.PI/2);wall(2.7,0,0,0,-Math.PI/2);wall(0,0,-3.05,0,0);wall(0,0,2.7,0,Math.PI);
-  const h=SIZE/2,R=x=>(Math.random()-.5)*x,hits=[];
+  const h=zwoelf?INNEN:SIZE/2,R=x=>(Math.random()-.5)*x,hits=[];
   const B=Array.from({length:n},(_,i)=>{
-    const b=new C.Body({mass:1,material:mat,shape:new C.Box(new C.Vec3(h,h,h)),sleepSpeedLimit:.25,sleepTimeLimit:.12,angularDamping:.12,linearDamping:.05});
+    const b=new C.Body({mass:1,material:mat,...(zwoelf?{}:{shape:new C.Box(new C.Vec3(h,h,h))}),sleepSpeedLimit:zwoelf?.5:.25,sleepTimeLimit:.12,angularDamping:zwoelf?.75:.12,linearDamping:.05});
+    if(zwoelf){ // Tisch und Wände berührt der echte Körper, untereinander reichen Kugeln
+      const k=new C.ConvexPolyhedron({vertices:ecken.map(e=>new C.Vec3(e.x,e.y,e.z)),faces:flaechen.map(f=>[...f])});k.collisionFilterGroup=4;k.collisionFilterMask=1;b.addShape(k);
+      const s=new C.Sphere(SIZE*.65);s.collisionFilterGroup=2;s.collisionFilterMask=2;b.addShape(s)}
     const row=i>>1,side=n%2&&i==n-1?0:(i%2?.89:-.89)*SIZE;b.at=row*25;b.F=[];b.last=-9; // zu zweit nebeneinander aus dem Becher
     b.position.set(MOUTH.x-OUT.z*side,MOUTH.y,MOUTH.z+OUT.x*side);b.quaternion.setFromEuler(R(6),R(6),R(6));
     const v=9-row*1.2+R(2.5),q=side*2.8+R(5);b.velocity.set(OUT.x*v-OUT.z*q,R(2),OUT.z*v+OUT.x*q);b.angularVelocity.set(OUT.z*9+R(12),R(12),-OUT.x*9+R(12));
     b.addEventListener("collide",e=>{const g=Math.abs(e.contact.getImpactVelocityAlongNormal());if(g>1.5&&k-b.last>7){b.last=k;hits.push([k/HZ,Math.min(.75,g/13)])}});
     return b});
   let k=0;
-  for(;k<HZ*2.2;k++){
+  for(;k<HZ*(zwoelf?2.8:2.2);k++){
     for(const b of B){if(b.at==k)w.addBody(b);if(b.at<=k)b.F.push([V().copy(b.position),new T.Quaternion().copy(b.quaternion)])}
     if(k>40&&B.every(b=>b.sleepState==2))break;
     w.step(1/HZ);if(B.some(b=>b.velocity.length()>22))return} // sonst schnellt einer unnatürlich weg
+  // D12 lehnen am Ende oft leicht aneinander: bis etwa 28 Grad erlaubt, pose() kippt sie zum Schluss auf die Fläche.
   // Nur Würfe, bei denen alle flach, frei und im sichtbaren Bereich liegen
   const ok=B.every((b,i)=>{const e=E.makeRotationFromQuaternion(b.F.at(-1)[1]).elements,q=b.position;
-    return b.sleepState==2&&Math.max(Math.abs(e[1]),Math.abs(e[5]),Math.abs(e[9]))>.999&&Math.abs(q.y-h)<.04&&q.z>-1.95&&q.x>-3.8&&Math.hypot(q.x+4.75,q.z+2.3)>.92*BECHER+.72*SIZE
-      &&B.every((c,j)=>j<=i||Math.hypot(c.position.x-q.x,c.position.z-q.z)>1.07*SIZE)});
+    return b.sleepState==2&&(zwoelf?Math.max(...Object.values(F12).map(a=>a.n.x*e[1]+a.n.y*e[5]+a.n.z*e[9])):Math.max(Math.abs(e[1]),Math.abs(e[5]),Math.abs(e[9])))>(zwoelf?.88:.999)&&Math.abs(q.y-h)<(zwoelf?.1:.04)&&q.z>-1.95&&q.x>-3.8&&Math.hypot(q.x+4.75,q.z+2.3)>.92*BECHER+.72*SIZE
+      &&B.every((c,j)=>j<=i||Math.hypot(c.position.x-q.x,c.position.z-q.z)>(zwoelf?1.27:1.07)*SIZE)});
   return ok&&{B,hits,ms:k/HZ*1000}}
 let six=null; // der Wurf mit allen sechs braucht am meisten Versuche, darum im Voraus
-function prepare(){six=simulate(6);if(!six)setTimeout(prepare,40)}
+function prepare(){const z=zwoelf;six=simulate(6);if(six)six.z=z;else setTimeout(prepare,40)}
 function throwDice(S,ids,now){
-  let sim=ids.length==6&&six;if(sim){six=null;setTimeout(prepare,3500)}
+  let sim=ids.length==6&&six?.z===zwoelf&&six;if(sim){six=null;setTimeout(prepare,3500)}
   for(let i=0;i<150&&!sim;i++)sim=simulate(ids.length);
   if(!sim)return 0; // sehr selten: dann werden die Würfel ohne Wurf hingelegt
   ids.forEach((i,n)=>{const d=D[i],F=sim.B[n].F,[p,qf]=F.at(-1),inv=qf.clone().invert(),up=UP.clone().applyQuaternion(inv);
-    const axis=Object.values(N).reduce((a,b)=>b.dot(up)>a.dot(up)?b:a),fix=new T.Quaternion().setFromUnitVectors(N[S.faces[i]],axis);
+    const oben=zwoelf&&Object.values(F12).reduce((a,b)=>b.n.dot(up)>a.n.dot(up)?b:a),soll=F12[S.faces[i]],axis=oben?oben.n:Object.values(N).reduce((a,b)=>b.dot(up)>a.dot(up)?b:a);
+    const fix=oben?lage(oben.n,oben.t).multiply(lage(soll.n,soll.t).invert()):new T.Quaternion().setFromUnitVectors(N[S.faces[i]],axis);
     const flatQ=new T.Quaternion().setFromUnitVectors(axis.clone().applyQuaternion(qf),UP).multiply(qf).multiply(fix);
     d.rest={v:S.faces[i],p:p.clone().setY(0),q:flatQ};
     d.film={F,fix,n,at:POUR+sim.B[n].at/HZ*1000}});
@@ -584,19 +622,20 @@ function throwDice(S,ids,now){
   return POUR+sim.ms+60}
 function update(S){ // gibt zurück, wie viele Millisekunden der Wurf dauert
   const now=performance.now(),rolled=S.rolls!=rolls&&S.rolls>0,ids=[0,1,2,3,4,5].filter(i=>!S.kept[i]);rolls=S.rolls;let ms=0;
+  if(zwoelf!=!!S.d12){zwoelf=!!S.d12;six=null;if(!calm)setTimeout(prepare,60);D.forEach(d=>{d.rest=d.film=null;d.m.geometry=zwoelf?geo12:geo})}
   if(rolled){D.forEach(d=>d.rest=null);if(D[0].key&&!calm)ms=throwDice(S,ids,now)}
   D.forEach((d,i)=>{
-    const kept=S.kept[i],start=S.phase=="start",rest=!kept&&!start&&d.rest,thrown=ms&&!kept;d.m.material=skin(S.p[S.turn].dice[i]);
-    const s=kept?.85:1,p=kept?legeplatz(S.at[i],S.rows):start?V(-.95+(i-2.5)*1.15*SIZE,0,.5):rest?rest.p.clone():V(-2.6+i%3*2,0,-.75+Math.floor(i/3)*2);
+    const kept=S.kept[i],start=S.phase=="start",rest=!kept&&!start&&d.rest,thrown=ms&&!kept;d.m.material=zwoelf?mat12:skin(S.p[S.turn].dice[i]);
+    const s=kept?.85:1,p=kept?legeplatz(S.at[i],S.rows):start?V(-.95+(i-2.5)*(zwoelf?1.32:1.15)*SIZE,0,.5):rest?rest.p.clone():V(-2.6+i%3*2,0,-.75+Math.floor(i/3)*2);
     if(S.sel[i]&&!kept)p.y=.16;
-    const q=rest&&rest.v==S.faces[i]?rest.q:quat(S.faces[i],kept?Math.sin(i*2.6)*.13:0),key=[...p,...q,s].map(x=>x.toFixed(3)).join();
+    const q=rest&&rest.v==S.faces[i]?rest.q:quat(S.faces[i],kept?Math.sin(i*2.6)*.13:0),key=zwoelf+[...p,...q,s].map(x=>x.toFixed(3)).join();
     d.ring.visible=S.sel[i]&&!kept;d.ring.position.set(p.x,.06,p.z);
     if(key==d.key&&!thrown)return;
     const first=!d.key;d.key=key;if(!thrown)d.film=null;
     d.m.visible=true;Object.assign(d,{p0:d.m.position.clone().setY(d.y||0),q0:d.m.quaternion.clone(),s0:d.s,p,q,s1:s,t0:now,T:first||calm?1:380})});
   return ms}
 const E=new T.Matrix4(),UPCUP=V(-4.75,2.6,-2.3);
-function lift(q){const e=E.makeRotationFromQuaternion(q).elements;return Math.min((Math.abs(e[1])+Math.abs(e[5])+Math.abs(e[9]))*SIZE/2,SIZE*.79)}
+function lift(q){const e=E.makeRotationFromQuaternion(q).elements;if(zwoelf)return Math.max(...ecken.map(v=>-(v.x*e[1]+v.y*e[5]+v.z*e[9])));return Math.min((Math.abs(e[1])+Math.abs(e[5])+Math.abs(e[9]))*SIZE/2,SIZE*.79)}
 function pose(d,now){
   const t=now-d.t0;
   if(d.film){
@@ -604,7 +643,7 @@ function pose(d,now){
     if(t<GATHER){const e=Math.min(1,Math.max(0,(t-n*20)/170));d.m.visible=e<1;d.s=d.s0+(.55-d.s0)*e*e;
       d.m.position.lerpVectors(d.p0,UPCUP,e*(2-e));d.m.position.y+=SIZE/2+Math.sin(e*Math.PI)*1.3;d.m.quaternion.copy(d.q0);d.m.rotateX(e*3);d.m.scale.setScalar(d.s);return}
     if(x<F.length-1){d.m.visible=x>=0;if(x<0)return;
-      const i=Math.floor(x),z=Math.max(0,1-(F.length-1-x)/12);d.s=1;d.m.scale.setScalar(1);
+      const i=Math.floor(x),z=Math.max(0,1-(F.length-1-x)/(zwoelf?30:12));d.s=1;d.m.scale.setScalar(1);
       d.m.position.lerpVectors(F[i][0],F[i+1][0],x-i);d.m.quaternion.slerpQuaternions(F[i][1],F[i+1][1],x-i).multiply(fix).slerp(d.q,z);
       d.y=Math.max(0,d.m.position.y-lift(d.m.quaternion));return}
     d.film=null;d.p0=d.p.clone();d.q0=d.q.clone();d.s0=d.s=1;d.t0=now-d.T;d.m.visible=true;
